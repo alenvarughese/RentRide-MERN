@@ -108,7 +108,6 @@ router.get('/verify-session/:sessionId', protect, async (req, res) => {
       
       // Check if booking already exists for this session to avoid duplicates
       let booking = await Booking.findOne({ paymentIntentId: session.payment_intent })
-      let emailSent = false
 
       if (!booking) {
         booking = new Booking({
@@ -152,37 +151,41 @@ router.get('/verify-session/:sessionId', protect, async (req, res) => {
           )
         }
 
-        // Send booking confirmation email after payment is verified
-        try {
-          await booking.populate('vehicle')
-          const bookedUser = await User.findById(meta.userId)
-          const recipientEmail = bookedUser?.email || session.customer_details?.email || req.user?.email
-          const recipientName = bookedUser?.name || req.user?.name || 'Customer'
+        // Send booking confirmation email in the background (non-blocking)
+        const bookingSnapshot = booking
+        const fallbackEmail = session.customer_details?.email || req.user?.email
+        const fallbackName = req.user?.name || 'Customer'
+        Promise.all([
+          bookingSnapshot.populate('vehicle'),
+          User.findById(meta.userId),
+        ])
+          .then(([populatedBooking, bookedUser]) => {
+            const recipientEmail = bookedUser?.email || fallbackEmail
+            const recipientName = bookedUser?.name || fallbackName
 
-          if (recipientEmail && booking.vehicle) {
-            await sendEmail({
+            if (!recipientEmail || !populatedBooking.vehicle) {
+              console.error('Booking confirmation email skipped: missing recipient email or vehicle', {
+                bookingId: populatedBooking.bookingId,
+                hasEmail: Boolean(recipientEmail),
+                hasVehicle: Boolean(populatedBooking.vehicle),
+              })
+              return
+            }
+
+            return sendEmail({
               to: recipientEmail,
-              subject: `RentRide — Payment & Booking Confirmed #${booking.bookingId}`,
+              subject: `RentRide — Payment & Booking Confirmed #${populatedBooking.bookingId}`,
               html: sendEmail.bookingCreatedTemplate({
                 name: recipientName,
-                booking,
-                vehicle: booking.vehicle,
+                booking: populatedBooking,
+                vehicle: populatedBooking.vehicle,
               }),
             })
-            emailSent = true
-          } else {
-            console.error('Booking confirmation email skipped: missing recipient email or vehicle', {
-              bookingId: booking.bookingId,
-              hasEmail: Boolean(recipientEmail),
-              hasVehicle: Boolean(booking.vehicle),
-            })
-          }
-        } catch (emailErr) {
-          console.error('Payment booking confirmation email error:', emailErr.message)
-        }
+          })
+          .catch(emailErr => console.error('Payment booking confirmation email error:', emailErr.message))
       }
 
-      res.json({ success: true, bookingId: booking.bookingId, emailSent })
+      res.json({ success: true, bookingId: booking.bookingId })
     } else {
       res.status(400).json({ success: false, message: 'Payment not completed' })
     }
