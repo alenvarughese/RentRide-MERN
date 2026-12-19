@@ -4,6 +4,7 @@ const Stripe = require('stripe')
 const { protect } = require('../middleware/auth')
 const Booking = require('../models/Booking')
 const User = require('../models/User')
+const sendEmail = require('../utils/sendEmail')
 
 // Helper to get stripe instance
 const getStripe = () => {
@@ -107,7 +108,8 @@ router.get('/verify-session/:sessionId', protect, async (req, res) => {
       
       // Check if booking already exists for this session to avoid duplicates
       let booking = await Booking.findOne({ paymentIntentId: session.payment_intent })
-      
+      let emailSent = false
+
       if (!booking) {
         booking = new Booking({
           user: meta.userId,
@@ -149,9 +151,38 @@ router.get('/verify-session/:sessionId', protect, async (req, res) => {
             { $inc: { usedCount: 1 } }
           )
         }
+
+        // Send booking confirmation email after payment is verified
+        try {
+          await booking.populate('vehicle')
+          const bookedUser = await User.findById(meta.userId)
+          const recipientEmail = bookedUser?.email || session.customer_details?.email || req.user?.email
+          const recipientName = bookedUser?.name || req.user?.name || 'Customer'
+
+          if (recipientEmail && booking.vehicle) {
+            await sendEmail({
+              to: recipientEmail,
+              subject: `RentRide — Payment & Booking Confirmed #${booking.bookingId}`,
+              html: sendEmail.bookingCreatedTemplate({
+                name: recipientName,
+                booking,
+                vehicle: booking.vehicle,
+              }),
+            })
+            emailSent = true
+          } else {
+            console.error('Booking confirmation email skipped: missing recipient email or vehicle', {
+              bookingId: booking.bookingId,
+              hasEmail: Boolean(recipientEmail),
+              hasVehicle: Boolean(booking.vehicle),
+            })
+          }
+        } catch (emailErr) {
+          console.error('Payment booking confirmation email error:', emailErr.message)
+        }
       }
 
-      res.json({ success: true, bookingId: booking.bookingId })
+      res.json({ success: true, bookingId: booking.bookingId, emailSent })
     } else {
       res.status(400).json({ success: false, message: 'Payment not completed' })
     }
