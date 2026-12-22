@@ -248,7 +248,7 @@ export default function HomePage() {
               </p>
               <div className="space-y-5">
                 {[
-                  { icon: HiOutlineShieldCheck, title: 'Fully Insured', desc: 'Every rental comes with comprehensive insurance coverage.' },
+                  { icon: HiOutlineShieldCheck, title: 'Coverage information', desc: 'Review the policy for your chosen vehicle with support.' },
                   { icon: HiOutlineClock, title: 'Booking support', desc: 'Open a ticket for help with a reservation.' },
                   { icon: HiOutlineThumbUp, title: 'Verified Fleet', desc: 'All vehicles are regularly serviced, inspected, and sanitized.' },
                 ].map(feature => (

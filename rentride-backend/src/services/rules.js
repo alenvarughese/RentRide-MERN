@@ -61,9 +61,13 @@ function quote(v, p, input, coupon, balance = 0) {
   const hours = Math.ceil((p.returnAt - p.pickupAt) / HOUR),
     days = Math.ceil(hours / 24)
   check(v.pricePerDay > 0 && v.pricePerHour > 0, 'Missing rental rates')
-  const vehicleCost =
+  const basePrice =
     Math.floor(hours / 24) * v.pricePerDay +
     Math.min(v.pricePerDay, (hours % 24) * v.pricePerHour)
+  const weekend = [0, 6].includes(new Date(+p.pickupAt + 19800000).getUTCDay())
+  const vehicleCost = Math.round(
+    basePrice * (1 + (weekend ? v.weekendPercent || 0 : 0) / 100),
+  )
   const selectedAddons = input.selectedAddons ?? []
   check(
     Array.isArray(selectedAddons) &&

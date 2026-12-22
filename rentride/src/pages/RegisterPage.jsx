@@ -85,7 +85,7 @@ export default function RegisterPage() {
           <div>
             <h2 className="font-display text-6xl text-white mb-4">START YOUR<br />JOURNEY</h2>
             <p className="text-dark-300 text-lg max-w-xs">
-              Join thousands of adventurers who trust RentRide for every trip.
+              Manage reservations, payments and returns from your dashboard.
             </p>
             <div className="mt-8 space-y-3">
               {[

@@ -244,6 +244,7 @@ export default function VehicleDetailPage() {
                   <span className="text-dark-400 font-body text-sm">/ day</span>
                 </div>
                 <p className="text-dark-500 text-xs font-body">₹{vehicle.pricePerHour}/hour • Minimum 4 hours</p>
+                {!!vehicle.weekendPercent&&<p className="text-brand-400">Weekend pickup adjustment · {vehicle.weekendPercent}%</p>}
               </div>
 
               <div className="space-y-3 mb-6">

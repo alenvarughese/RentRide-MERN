@@ -76,12 +76,10 @@ router.post(
         updated,
       })
     } catch (err) {
-      res
-        .status(err.status || 500)
-        .json({
-          success: false,
-          message: err.status ? err.message : 'Vehicle operation failed',
-        })
+      res.status(err.status || 500).json({
+        success: false,
+        message: err.status ? err.message : 'Vehicle operation failed',
+      })
     }
   },
 )
@@ -103,6 +101,14 @@ router.get('/', async (req, res) => {
       page = 1,
       limit = 12,
     } = req.query
+    if (
+      !Number.isSafeInteger(+page) ||
+      +page < 1 ||
+      !Number.isSafeInteger(+limit) ||
+      +limit < 1 ||
+      +limit > 100
+    )
+      return res.status(400).json({ message: 'Invalid pagination' })
     const query = { deletedAt: null }
     if (req.query.pickupDate || req.query.returnDate) {
       const { interval, overlaps } = require('../services/rules')
@@ -123,10 +129,14 @@ router.get('/', async (req, res) => {
     if (transmission && transmission !== 'All')
       query.transmission = transmission
     if (fuel && fuel !== 'All') query.fuelType = fuel
-    if (available === 'true') query.available = true
+    if (available === 'true' && !req.query.pickupDate) query.available = true
+    const literal = (value) =>
+      String(value)
+        .slice(0, 100)
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     if (!req.query.pickupDate && status && status !== 'all')
       query.status = status
-    if (location) query.location = { $regex: location, $options: 'i' }
+    if (location) query.location = { $regex: literal(location), $options: 'i' }
     if (minPrice || maxPrice) {
       query.pricePerDay = {}
       if (minPrice) query.pricePerDay.$gte = Number(minPrice)
@@ -134,9 +144,9 @@ router.get('/', async (req, res) => {
     }
     if (q) {
       query.$or = [
-        { name: { $regex: q, $options: 'i' } },
-        { brand: { $regex: q, $options: 'i' } },
-        { model: { $regex: q, $options: 'i' } },
+        { name: { $regex: literal(q), $options: 'i' } },
+        { brand: { $regex: literal(q), $options: 'i' } },
+        { model: { $regex: literal(q), $options: 'i' } },
       ]
     }
 
@@ -150,7 +160,10 @@ router.get('/', async (req, res) => {
 
     const skip = (Number(page) - 1) * Number(limit)
     const [vehicles, total] = await Promise.all([
-      Vehicle.find(query).sort(sortObj).skip(skip).limit(Number(limit)),
+      Vehicle.find(query)
+        .sort({ ...sortObj, _id: 1 })
+        .skip(skip)
+        .limit(Number(limit)),
       Vehicle.countDocuments(query),
     ])
 
@@ -163,12 +176,10 @@ router.get('/', async (req, res) => {
       vehicles,
     })
   } catch (err) {
-    res
-      .status(err.status || 500)
-      .json({
-        success: false,
-        message: err.status ? err.message : 'Vehicle operation failed',
-      })
+    res.status(err.status || 500).json({
+      success: false,
+      message: err.status ? err.message : 'Vehicle operation failed',
+    })
   }
 })
 
@@ -185,12 +196,10 @@ router.get('/:id', async (req, res) => {
         .json({ success: false, message: 'Vehicle not found' })
     res.json({ success: true, vehicle })
   } catch (err) {
-    res
-      .status(err.status || 500)
-      .json({
-        success: false,
-        message: err.status ? err.message : 'Vehicle operation failed',
-      })
+    res.status(err.status || 500).json({
+      success: false,
+      message: err.status ? err.message : 'Vehicle operation failed',
+    })
   }
 })
 
@@ -221,6 +230,13 @@ router.post(
           strict: true,
         }),
       }
+      if (!(
+        Number(vehicleData.pricePerDay) > 0 &&
+        Number(vehicleData.pricePerHour) > 0
+      ))
+        return res
+          .status(400)
+          .json({ message: 'Both rental rates must be positive' })
       const vehicle = await Vehicle.create(vehicleData)
       res.status(201).json({ success: true, vehicle })
     } catch (err) {
@@ -282,12 +298,10 @@ router.put(
             (vehicleData.status !== 'available' &&
               current.some((x) => x.status !== 'maintenance'))
           )
-            return res
-              .status(409)
-              .json({
-                message:
-                  'Resolve linked reservations before changing fleet status',
-              })
+            return res.status(409).json({
+              message:
+                'Resolve linked reservations before changing fleet status',
+            })
         }
         for (const key of Object.keys(vehicleData)) {
           if (
@@ -304,6 +318,7 @@ router.put(
               'fuelType',
               'pricePerDay',
               'pricePerHour',
+              'weekendPercent',
               'plateNumber',
               'images',
               'features',
@@ -342,12 +357,10 @@ router.delete('/:id', protect, authorize('admin'), async (req, res) => {
         .json({ success: false, message: 'Vehicle not found' })
     res.json({ success: true, message: 'Vehicle deleted' })
   } catch (err) {
-    res
-      .status(err.status || 500)
-      .json({
-        success: false,
-        message: err.status ? err.message : 'Vehicle operation failed',
-      })
+    res.status(err.status || 500).json({
+      success: false,
+      message: err.status ? err.message : 'Vehicle operation failed',
+    })
   }
 })
 
@@ -359,12 +372,10 @@ router.get('/:id/busy-dates', async (req, res) => {
     ).map(({ start, end }) => ({ start, end }))
     res.json({ success: true, busyDates })
   } catch (err) {
-    res
-      .status(err.status || 500)
-      .json({
-        success: false,
-        message: err.status ? err.message : 'Vehicle operation failed',
-      })
+    res.status(err.status || 500).json({
+      success: false,
+      message: err.status ? err.message : 'Vehicle operation failed',
+    })
   }
 })
 
@@ -432,12 +443,9 @@ router.patch(
             ),
         )
       )
-        return res
-          .status(409)
-          .json({
-            message:
-              'A rental extends past the new deadline. Resolve it first.',
-          })
+        return res.status(409).json({
+          message: 'A rental extends past the new deadline. Resolve it first.',
+        })
       for (const key of keys)
         if (key in req.body)
           vehicle.maintenanceStatus[key] = req.body[key] || null

@@ -261,9 +261,9 @@ export default function DashboardPage() {
             {/* Bookings Tab */}
             {activeTab === 'bookings' && (
               <div>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
                   <h2 className="font-display text-3xl text-white">MY BOOKINGS</h2>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {['all','held','confirmed','active','completed','cancelled'].map(status => (
                       <button
                         key={status}

@@ -47,6 +47,23 @@ test('server prices hourly, cap, mixed days, tax, extras and rejects negative po
   ])
     assert.throws(() => rules.quote(rate, p, fields))
 })
+test('weekend pickup adjustment uses IST calendar and defaults to zero', () => {
+  const slot = rules.interval(
+    {
+      ...input,
+      pickupDate: '2035-05-12',
+      returnDate: '2035-05-12',
+      pickupTime: '00:30',
+      returnTime: '04:30',
+    },
+    0,
+  )
+  assert.equal(
+    rules.quote({ ...rate, weekendPercent: 10 }, slot, {}).vehicleCost,
+    1316,
+  )
+  assert.equal(rules.quote(rate, slot, {}).vehicleCost, 1196)
+})
 test('turnaround boundaries and partial overlap', () => {
   const start = new Date(+p.pickupAt - 3600000)
   for (const [offset, expected] of [
@@ -262,15 +279,13 @@ test('offline Stripe simulation with a real MongoDB replica set', async (t) => {
     },
   )
   await t.test('coupon hold, release and redemption limits', async () => {
-    const coupon = await db
-      .model('Coupon')
-      .create({
-        code: 'FIRST',
-        discountType: 'fixed',
-        discountAmount: 50,
-        expiryDate: new Date('2035-05-01'),
-        usageLimit: 1,
-      })
+    const coupon = await db.model('Coupon').create({
+      code: 'FIRST',
+      discountType: 'fixed',
+      discountAmount: 50,
+      expiryDate: new Date('2035-05-01'),
+      usageLimit: 1,
+    })
     const row = await hold(
       { ...data, promoCode: 'FIRST', expectedTotal: 6261 },
       u.id,

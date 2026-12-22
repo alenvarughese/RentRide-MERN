@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { HiOutlineFilter, HiOutlineSearch, HiOutlineAdjustments, HiX } from 'react-icons/hi'
 import axios from 'axios'
 import { vehicleTypes } from '../utils/mockData'
-import VehicleCard from '../components/vehicles/VehicleCard'
+import FleetGrid from '../components/FleetGrid'
 
 const transmissions = ['All', 'Automatic', 'Manual']
 const fuelTypes = ['All', 'Petrol', 'Diesel', 'Electric']
@@ -259,11 +259,7 @@ export default function VehiclesPage() {
                 <button onClick={() => window.location.reload()} className="btn-primary">Try Again</button>
               </div>
             ) : filtered.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {filtered.map(vehicle => (
-                  <VehicleCard query={windowQuery} key={vehicle._id} vehicle={vehicle} />
-                ))}
-              </div>
+              <FleetGrid key={searchParams.toString()} vehicles={filtered} query={windowQuery}/>
             ) : (
               <div className="flex flex-col items-center justify-center py-24 text-center">
                 <div className="text-6xl mb-4">🔍</div>

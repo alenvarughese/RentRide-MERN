@@ -22,36 +22,46 @@ router.post(
     const origin = new URL(process.env.CLIENT_URL).origin
     check(process.env.STRIPE_WEBHOOK_SECRET, 'Payment service unavailable', 503)
     const b = await hold(req.body, req.user._id)
-    const cs = await client.checkout.sessions.create(
-      {
-        mode: 'payment',
-        payment_method_types: ['card'],
-        line_items: [
-          {
-            quantity: 1,
-            price_data: {
-              currency: 'inr',
-              product_data: {
-                name:
-                  'RentRide ' +
-                  b.bookingId +
-                  ' · ' +
-                  b.hours +
-                  (b.extendsBooking
-                    ? ' additional hours'
-                    : ' hours including deposit'),
+    const cs = await client.checkout.sessions
+      .create(
+        {
+          mode: 'payment',
+          payment_method_types: ['card'],
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                currency: 'inr',
+                product_data: {
+                  name:
+                    'RentRide ' +
+                    b.bookingId +
+                    ' · ' +
+                    b.hours +
+                    (b.extendsBooking
+                      ? ' additional hours'
+                      : ' hours including deposit'),
+                },
+                unit_amount: Math.round(b.totalAmount * 100),
               },
-              unit_amount: Math.round(b.totalAmount * 100),
             },
-          },
-        ],
-        metadata: { booking: String(b._id), user: String(b.user) },
-        success_url:
-          origin + '/booking/success?session_id={CHECKOUT_SESSION_ID}',
-        cancel_url: origin + '/dashboard',
-      },
-      { idempotencyKey: String(b._id) },
-    )
+          ],
+          metadata: { booking: String(b._id), user: String(b.user) },
+          success_url:
+            origin + '/booking/success?session_id={CHECKOUT_SESSION_ID}',
+          cancel_url: origin + '/dashboard',
+        },
+        { idempotencyKey: String(b._id) },
+      )
+      .catch(async (error) => {
+        // Only release on a definite rejection. An ambiguous network result may still be payable.
+        if (
+          error.type === 'StripeInvalidRequestError' ||
+          error.type === 'StripeAuthenticationError'
+        )
+          await expire(b.id)
+        throw error
+      })
     await Booking.updateOne({ _id: b._id }, { $set: { checkoutId: cs.id } })
     res.json({ url: cs.url, expiresAt: b.expiresAt })
   }),
@@ -153,8 +163,14 @@ async function processJobs() {
   }
   await run(
     await Booking.find({
-      status: 'held',
-      expiresAt: { $lte: new Date() },
+      $or: [
+        { status: 'held', expiresAt: { $lte: new Date() } },
+        {
+          status: 'cancelled',
+          checkoutId: { $type: 'string' },
+          paymentStatus: 'pending',
+        },
+      ],
     }).limit(50),
     async (b) => {
       if (b.checkoutId) {
@@ -165,7 +181,12 @@ async function processJobs() {
         }
         if (cs.status === 'open') await stripe().checkout.sessions.expire(cs.id)
       }
-      await expire(b._id)
+      if (b.status === 'cancelled')
+        await Booking.updateOne(
+          { _id: b._id, status: 'cancelled', paymentStatus: 'pending' },
+          { paymentStatus: 'failed' },
+        )
+      else await expire(b._id)
     },
   )
   await run(

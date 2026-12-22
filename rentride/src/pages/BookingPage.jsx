@@ -91,7 +91,9 @@ export default function BookingPage() {
     }
   }
 
-  const vehicleCost = vehicle && hours>0 ? Math.floor(hours/24)*vehicle.pricePerDay+Math.min(vehicle.pricePerDay,(hours%24)*vehicle.pricePerHour):0
+  const basePrice = vehicle && hours>0 ? Math.floor(hours/24)*vehicle.pricePerDay+Math.min(vehicle.pricePerDay,(hours%24)*vehicle.pricePerHour):0
+  const adjustment=[0,6].includes(new Date(start+19800000).getUTCDay())?vehicle?.weekendPercent||0:0
+  const vehicleCost=Math.round(basePrice*(1+adjustment/100))
   const taxes = Math.round((vehicleCost + addonTotal) * 0.18)
   const deposit = 5000
   const total = Math.max(0, (vehicleCost + addonTotal + taxes) - discount - form.usePoints)
@@ -431,7 +433,7 @@ export default function BookingPage() {
               {/* Cost breakdown */}
               <div className="space-y-2 text-sm mb-5">
                 <div className="flex justify-between">
-                  <span className="text-dark-400">Rental ({hours} hours)</span>
+                  <span className="text-dark-400">Rental ({hours} hours) {adjustment!==0&&(" · Weekend "+adjustment+"%")}</span>
                   <span className="text-dark-200">₹{vehicleCost.toLocaleString()}</span>
                 </div>
                 {addonTotal > 0 && (

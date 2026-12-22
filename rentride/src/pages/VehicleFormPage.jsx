@@ -29,7 +29,7 @@ export default function VehicleFormPage() {
     transmission: 'Automatic',
     fuelType: 'Petrol',
     pricePerDay: '',
-    pricePerHour: '',
+    pricePerHour: '',weekendPercent:0,
     seats: 4,
     location: '',
     description: '',
@@ -116,6 +116,7 @@ export default function VehicleFormPage() {
     data.append('transmission', formData.transmission)
     data.append('fuelType', formData.fuelType)
     data.append('pricePerDay', formData.pricePerDay || 0)
+    data.append('weekendPercent',formData.weekendPercent||0)
     data.append('pricePerHour', formData.pricePerHour || 0)
     data.append('seats', formData.seats || 4)
     data.append('location', formData.location || '')
@@ -260,10 +261,14 @@ export default function VehicleFormPage() {
               </div>
               <div>
                 <label className="block text-dark-400 font-heading text-xs tracking-widest uppercase mb-2">Price Per Day (₹)</label>
-                <input required type="number" name="pricePerDay" value={formData.pricePerDay} onChange={handleChange} className="input-field" />
+                <input required type="number" min="1" name="pricePerDay" value={formData.pricePerDay} onChange={handleChange} className="input-field" />
               </div>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <label>Price per hour (₹)<input required type="number" min="1" name="pricePerHour" value={formData.pricePerHour} onChange={handleChange} className="input-field"/></label>
+              <label>Weekend pickup adjustment (%)<input type="number" min="-50" max="100" name="weekendPercent" value={formData.weekendPercent??0} onChange={handleChange} className="input-field"/></label>
+            </div>
             {/* Location & Status */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                <div className="md:col-span-1">

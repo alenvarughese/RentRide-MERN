@@ -16,6 +16,7 @@ const vehicleSchema = new mongoose.Schema({
   seats: { type: Number, required: true },
   transmission: { type: String, enum: ['Automatic', 'Manual', 'Semi-Automatic', 'Jet Drive'], required: true },
   fuelType: { type: String, enum: ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'], required: true },
+  weekendPercent:{type:Number,min:-50,max:100,default:0},
   pricePerDay: { type: Number, required: true, min: 0 },
   pricePerHour: { type: Number, required: true, min: 0 },
   plateNumber: { 

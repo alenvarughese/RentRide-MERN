@@ -16,7 +16,7 @@ export default function Inbox({ user }) {
       await axios.post('/api/auth/' + (send ? 'email-code' : 'verify-email'), {
         code,
       })
-      if (!send) update(true)
+      if (!send) {update(true);window.location.reload()}
       toast.success(
         send ? 'Check your inbox for the six-digit code' : 'Email verified',
       )

@@ -1,6 +1,5 @@
 const express = require('express')
 const cors = require('cors')
-const morgan = require('morgan')
 const dotenv = require('dotenv')
 const connectDB = require('./config/db')
 
@@ -57,7 +56,7 @@ app.use((req, res, next) => {
     })
   next()
 })
-app.use('/api/operations',require('./routes/operations'))
+app.use('/api/operations', require('./routes/operations'))
 app.use('/api/support', require('./routes/support'))
 // Routes
 app.use('/api/auth', require('./routes/auth'))
@@ -71,6 +70,18 @@ app.use('/api/coupons', require('./routes/coupons'))
 // Root route
 app.get('/', (req, res) => res.send('🚀 RentRide API is running...'))
 
+app.get('/api/ready', async (req, res) => {
+  try {
+    const db = require('mongoose').connection
+    if (db.readyState !== 1) return res.sendStatus(503)
+    const topology = await db.db.admin().command({ hello: 1 })
+    if (!topology.setName && topology.msg !== 'isdbgrid')
+      return res.sendStatus(503)
+    res.json({ status: 'ready' })
+  } catch {
+    return res.sendStatus(503)
+  }
+})
 // Health check
 app.get('/api/health', (req, res) =>
   res.json({ status: 'ok', timestamp: new Date() }),
