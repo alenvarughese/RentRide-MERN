@@ -35,7 +35,7 @@ const userSchema = new mongoose.Schema({
   resetPasswordToken: {type:String,select:false},
   resetPasswordExpire: Date,
   loyaltyPoints: { type: Number, default: 0 },
-  referralCode: { type: String, unique: true },
+  referralCode: { type: String, unique: true, sparse: true },
   referredBy: { type: String },
 }, { timestamps: true })
 

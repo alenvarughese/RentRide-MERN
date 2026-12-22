@@ -335,8 +335,31 @@ async function change(id, input, actor) {
       check(b.paymentStatus === 'paid', 'Payment required', 409)
       if (next === 'confirmed') {
         check(
-          eligible(v, { returnAt: period.end }) && period.end > Date.now(),
-          'Vehicle unavailable',
+          period.end > Date.now(),
+          'Booking return time has already passed',
+        )
+        check(
+          v &&
+            !v.deletedAt &&
+            ['available', 'rented'].includes(v.status) &&
+            (v.available || v.status === 'rented'),
+          'Vehicle is not available for booking',
+        )
+        const docLabels = {
+          nextServiceDate: 'service date',
+          insuranceExpiry: 'insurance',
+          pucExpiry: 'PUC',
+        }
+        const expiredDocs = Object.entries(docLabels)
+          .filter(
+            ([k]) =>
+              v.maintenanceStatus?.[k] &&
+              +new Date(v.maintenanceStatus[k]) < +period.end,
+          )
+          .map(([, label]) => label)
+        check(
+          expiredDocs.length === 0,
+          `Vehicle ${expiredDocs.join(', ')} expires before return time`,
         )
         check(
           !(
