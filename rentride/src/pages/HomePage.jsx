@@ -68,27 +68,27 @@ export default function HomePage() {
         {/* Diagonal accent bar */}
         <div className="absolute top-0 right-0 w-2 h-full bg-brand-500 opacity-60" />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-10 sm:pb-12">
           <div className="max-w-4xl">
             {/* Tag line */}
-            <div className="flex items-center gap-3 mb-6 animate-fade-in">
+            <div className="flex items-center gap-3 mb-4 lg:mb-5 animate-fade-in">
               <div className="h-px w-12 bg-brand-500" />
               <span className="section-subtitle">Vehicle rentals across India</span>
             </div>
 
             {/* Main heading */}
-            <h1 className="font-display text-5xl sm:text-7xl md:text-8xl lg:text-[120px] leading-none text-white mb-6 animate-slide-up">
+            <h1 className="font-display text-5xl sm:text-7xl md:text-8xl lg:text-[112px] leading-none text-white mb-4 lg:mb-5 animate-slide-up">
               DRIVE<br />
               <span className="text-brand-500 text-glow">ANY</span>THING
             </h1>
-            <p className="font-body text-dark-300 text-lg md:text-xl max-w-xl mb-10 leading-relaxed animate-slide-up">
+            <p className="font-body text-dark-300 text-base sm:text-lg md:text-xl max-w-xl mb-6 lg:mb-8 leading-relaxed animate-slide-up">
               Find a vehicle for your next trip. Choose a location and check a rental window.
               Book in minutes. No hassle. No hidden fees.
             </p>
 
             {/* Search bar */}
             <div className="grid sm:grid-cols-2 gap-2 max-w-2xl mb-3">{[['Pickup',start,setStart],['Return',end,setEnd]].map(([label,value,set])=><label key={label} className="text-xs text-dark-200">{label} · IST<input form="search" type="datetime-local" className="input-field w-full mt-1" value={value} onChange={e=>set(e.target.value)} required={!!(start||end)}/></label>)}</div>
-            <form id="search" onSubmit={handleSearch} className="bg-dark-900 border border-dark-700 p-1 flex flex-col sm:flex-row gap-1 max-w-2xl mb-12 animate-fade-in">
+            <form id="search" onSubmit={handleSearch} className="bg-dark-900 border border-dark-700 p-1 flex flex-col sm:flex-row gap-1 max-w-2xl mb-8 lg:mb-10 animate-fade-in">
               <div className="flex items-center gap-3 flex-1 bg-dark-800 px-4 py-3">
                 <HiOutlineSearch className="text-brand-500 text-lg flex-shrink-0" />
                 <input
@@ -115,21 +115,15 @@ export default function HomePage() {
             </form>
 
             {/* Stats */}
-            <div className="flex flex-wrap gap-x-8 gap-y-4">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-x-10 gap-y-4">
               {stats.map(stat => (
                 <div key={stat.label}>
-                  <div className="font-display text-3xl text-brand-400">{stat.value}</div>
+                  <div className="font-display text-3xl text-brand-400 leading-tight">{stat.value}</div>
                   <div className="font-heading text-dark-400 text-xs tracking-widest uppercase">{stat.label}</div>
                 </div>
               ))}
             </div>
           </div>
-        </div>
-
-        {/* Scroll indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 opacity-50">
-          <div className="w-px h-12 bg-gradient-to-b from-brand-500 to-transparent animate-pulse" />
-          <span className="font-heading text-xs tracking-widest uppercase text-dark-400">Scroll</span>
         </div>
       </section>
 
