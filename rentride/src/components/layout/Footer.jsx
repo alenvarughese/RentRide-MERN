@@ -5,11 +5,11 @@ import { HiOutlinePhone, HiOutlineMail, HiOutlineLocationMarker } from 'react-ic
 
 export default function Footer() {
   return (
-    <footer className="bg-dark-950 border-t border-dark-800">
+    <footer className="bg-dark-950 border-t border-dark-800 overflow-hidden">
       {/* CTA Strip */}
       <div className="bg-brand-500 py-4">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="font-heading font-semibold tracking-widest uppercase text-white text-lg">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
+          <p className="font-heading font-semibold tracking-widest uppercase text-white text-sm sm:text-base md:text-lg">
             Ready to hit the road? Book your vehicle today.
           </p>
           <Link to="/vehicles" className="bg-white text-brand-600 font-heading font-bold tracking-widest uppercase px-6 py-2 text-sm hover:bg-dark-100 transition-colors whitespace-nowrap">
@@ -92,22 +92,13 @@ export default function Footer() {
             <ul className="space-y-4">
               <li className="flex items-start gap-3 text-dark-400 text-sm">
                 <HiOutlineLocationMarker className="text-brand-500 text-lg flex-shrink-0 mt-0.5" />
-                <span>123 Fleet Street, Mumbai, Maharashtra, India 400001</span>
+                <span>Find the pickup location on each vehicle page.</span>
               </li>
               <li className="flex items-center gap-3 text-dark-400 text-sm">
                 <HiOutlinePhone className="text-brand-500 text-lg flex-shrink-0" />
-                <a href="tel:+911234567890" className="hover:text-brand-400 transition-colors">+91 12345 67890</a>
-              </li>
-              <li className="flex items-center gap-3 text-dark-400 text-sm">
-                <HiOutlineMail className="text-brand-500 text-lg flex-shrink-0" />
-                <a href="mailto:hello@rentride.in" className="hover:text-brand-400 transition-colors">hello@rentride.in</a>
+                <a href="/contact" className="text-brand-400">Open a support ticket</a>
               </li>
             </ul>
-            <div className="mt-6 bg-dark-900 border border-dark-700 p-4">
-              <p className="text-xs text-dark-400 font-heading uppercase tracking-wider mb-1">Support Hours</p>
-              <p className="text-white text-sm">Mon – Sat: 8am – 8pm</p>
-              <p className="text-dark-400 text-xs">24/7 Emergency Line Available</p>
-            </div>
           </div>
         </div>
       </div>
@@ -115,7 +106,7 @@ export default function Footer() {
       <div className="border-t border-dark-800 py-6">
         <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-3">
           <p className="text-dark-500 text-xs font-body">
-            © 2025 RentRide. All rights reserved.
+            © {new Date().getFullYear()} RentRide. All rights reserved.
           </p>
           <p className="text-dark-600 text-xs font-body">
             Built with ❤️ for explorers everywhere

@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed": "node src/utils/seeder.js"
+    "seed": "node src/utils/seeder.js",
+    "test": "node --test",
+    "test:browser": "node scripts/smoke.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -14,17 +16,23 @@
     "crypto": "^1.0.1",
     "dotenv": "^16.4.1",
     "express": "^4.18.2",
+    "express-rate-limit": "^7.5.1",
     "express-validator": "^7.0.1",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.1.2",
     "morgan": "^1.10.0",
-    "multer": "^1.4.5-lts.1",
+    "multer": "^2.5.0",
     "nodemailer": "^8.0.3",
+    "otpauth": "^9.6.0",
     "pdfkit": "^0.18.0",
     "slugify": "^1.6.6",
     "stripe": "^20.4.1"
   },
   "devDependencies": {
-    "nodemon": "^3.0.3"
+    "mongodb-memory-server-core": "^10.4.3",
+    "nodemon": "^3.0.3",
+    "playwright-core": "^1.66.1",
+    "supertest": "^7.3.2"
   }
 }

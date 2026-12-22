@@ -1,6 +1,7 @@
 const mongoose = require('mongoose')
 
 const vehicleSchema = new mongoose.Schema({
+  deletedAt:Date,deletedBy:mongoose.Schema.Types.ObjectId,reservationVersion:{type:Number,default:0},
   name: { type: String, required: true, trim: true },
   slug: { type: String, unique: true },
   type: {
@@ -15,6 +16,7 @@ const vehicleSchema = new mongoose.Schema({
   seats: { type: Number, required: true },
   transmission: { type: String, enum: ['Automatic', 'Manual', 'Semi-Automatic', 'Jet Drive'], required: true },
   fuelType: { type: String, enum: ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'], required: true },
+  weekendPercent:{type:Number,min:-50,max:100,default:0},
   pricePerDay: { type: Number, required: true, min: 0 },
   pricePerHour: { type: Number, required: true, min: 0 },
   plateNumber: { 
@@ -70,11 +72,6 @@ vehicleSchema.pre('save', function (next) {
       this.status = 'maintenance'
     }
   }
-  // Auto-return to available if everything is fixed and it was in a blocked state
-  else if (this.status === 'maintenance' || this.status === 'out-of-service') {
-    this.status = 'available'
-  }
-
   // Final availability sync
   this.available = (this.status === 'available')
   next()

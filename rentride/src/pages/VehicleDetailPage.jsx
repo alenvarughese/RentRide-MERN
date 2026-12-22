@@ -76,10 +76,10 @@ export default function VehicleDetailPage() {
   const handleBook = () => {
     if (!user) {
       toast.error('Please login to book a vehicle')
-      navigate(`/login?redirect=/vehicles/${id}`)
+      navigate('/login?redirect='+encodeURIComponent('/vehicles/'+id+window.location.search))
       return
     }
-    navigate(`/booking/${id}`)
+    navigate(`/booking/${id}${window.location.search}`)
   }
 
   if (loading) {
@@ -168,12 +168,12 @@ export default function VehicleDetailPage() {
 
             {/* Vehicle Info */}
             <div>
-              <div className="flex items-start justify-between gap-4 mb-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
                 <div>
-                  <h1 className="font-display text-4xl md:text-5xl text-white tracking-wide mb-1">{vehicle.name}</h1>
-                  <p className="text-dark-400 font-body">{vehicle.brand} {vehicle.model} • {vehicle.year} • {vehicle.color}</p>
+                  <h1 className="font-display text-3xl sm:text-4xl md:text-5xl text-white tracking-wide mb-1">{vehicle.name}</h1>
+                  <p className="text-dark-400 font-body text-sm sm:text-base">{vehicle.brand} {vehicle.model} • {vehicle.year} • {vehicle.color}</p>
                 </div>
-                <div className="flex items-center gap-2 bg-dark-800 border border-dark-700 px-4 py-2">
+                <div className="flex items-center gap-2 bg-dark-800 border border-dark-700 px-4 py-2 self-start">
                   <HiOutlineStar className="text-brand-400" />
                   <span className="font-heading text-white font-semibold">{vehicle.rating}</span>
                   <span className="text-dark-500 text-sm">({vehicle.reviewCount})</span>
@@ -182,7 +182,7 @@ export default function VehicleDetailPage() {
 
               <div className="flex flex-wrap gap-4 mb-6">
                 <div className="flex items-center gap-2 text-dark-300 text-sm">
-                  <HiOutlineLocationMarker className="text-brand-500" /> {vehicle.location}
+                  <HiOutlineLocationMarker className="text-brand-500" /> {vehicle.location} <a className="text-brand-400 underline" href={'https://www.openstreetmap.org/search?query='+encodeURIComponent(vehicle.location)} target="_blank" rel="noreferrer">Map</a>
                 </div>
                 <div className="flex items-center gap-2 text-dark-300 text-sm">
                   <HiOutlineUsers className="text-brand-500" /> {vehicle.seats} seats
@@ -219,8 +219,8 @@ export default function VehicleDetailPage() {
             {/* Policies */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
-                { icon: HiOutlineShieldCheck, title: 'Insurance', desc: 'Comprehensive coverage included in all rentals.' },
-                { icon: HiOutlineClock, title: '24/7 Support', desc: 'Roadside assistance available at any hour.' },
+                { icon: HiOutlineShieldCheck, title: 'Insurance', desc: 'Check policy details and exclusions before payment.' },
+                { icon: HiOutlineClock, title: 'Customer support', desc: 'Contact support with your booking reference.' },
               ].map(item => (
                 <div key={item.title} className="bg-dark-900 border border-dark-800 p-5 flex items-start gap-4">
                   <div className="w-10 h-10 bg-brand-500/10 flex items-center justify-center flex-shrink-0">
@@ -244,6 +244,7 @@ export default function VehicleDetailPage() {
                   <span className="text-dark-400 font-body text-sm">/ day</span>
                 </div>
                 <p className="text-dark-500 text-xs font-body">₹{vehicle.pricePerHour}/hour • Minimum 4 hours</p>
+                {!!vehicle.weekendPercent&&<p className="text-brand-400">Weekend pickup adjustment · {vehicle.weekendPercent}%</p>}
               </div>
 
               <div className="space-y-3 mb-6">
@@ -260,7 +261,7 @@ export default function VehicleDetailPage() {
                 ))}
               </div>
 
-              {vehicle.available ? (
+              {vehicle.available || vehicle.status==='rented' ? (
                 <div className="space-y-4">
                   <button onClick={handleBook} className="w-full btn-primary flex items-center justify-center gap-2 py-4">
                     Book Now <HiArrowRight />
@@ -268,13 +269,13 @@ export default function VehicleDetailPage() {
                   
                   {busyDates.length > 0 && (
                     <div className="pt-4 border-t border-dark-700">
-                      <h4 className="font-heading text-[10px] tracking-[0.2em] uppercase text-dark-500 mb-3">Currently Booked Dates</h4>
+                      <h4 className="font-heading text-[10px] tracking-[0.2em] uppercase text-dark-500 mb-3">Reserved times · IST</h4>
                       <div className="space-y-2">
                         {busyDates.map((range, i) => (
                           <div key={i} className="flex items-center gap-2 text-xs text-orange-400 bg-orange-400/5 border border-orange-400/10 p-2">
                             <HiOutlineCalendar className="flex-shrink-0" />
                             <span>
-                              {new Date(range.start).toLocaleDateString()} — {new Date(range.end).toLocaleDateString()}
+                              {new Date(range.start).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})} — {new Date(range.end).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})}
                             </span>
                           </div>
                         ))}
@@ -288,7 +289,7 @@ export default function VehicleDetailPage() {
                 </button>
               )}
 
-              <p className="text-dark-500 text-xs text-center mt-3 font-body">No charge until booking is confirmed</p>
+              <p className="text-dark-500 text-xs text-center mt-3 font-body">Pay at checkout to confirm a valid reservation.</p>
             </div>
           </div>
         </div>
@@ -323,16 +324,16 @@ export default function VehicleDetailPage() {
           </div>
         )}
         {/* Reviews Section */}
-        <div className="mt-20 pt-10 border-t border-dark-800">
-          <div className="flex items-center justify-between mb-10">
+        <div className="mt-14 sm:mt-20 pt-10 border-t border-dark-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 sm:mb-10">
             <div>
-              <h2 className="font-display text-4xl text-white mb-2 uppercase italic tracking-tight">EXPERIENCE REPORTS</h2>
+              <h2 className="font-display text-3xl sm:text-4xl text-white mb-2 uppercase italic tracking-tight">EXPERIENCE REPORTS</h2>
               <p className="text-dark-400 text-sm font-body">Feedback from our verified members</p>
             </div>
             {vehicle.reviewCount > 0 && (
-              <div className="text-right">
-                <div className="font-display text-5xl text-brand-400">{vehicle.rating}</div>
-                <div className="flex gap-1 justify-end text-brand-500 my-1">
+              <div className="text-left sm:text-right">
+                <div className="font-display text-4xl sm:text-5xl text-brand-400">{vehicle.rating}</div>
+                <div className="flex gap-1 sm:justify-end text-brand-500 my-1">
                   {[...Array(5)].map((_, i) => (
                     <HiOutlineStar key={i} className={i < Math.round(vehicle.rating) ? 'fill-current' : 'opacity-20'} />
                   ))}

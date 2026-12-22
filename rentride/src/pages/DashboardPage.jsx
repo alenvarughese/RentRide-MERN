@@ -1,3 +1,6 @@
+import {Extend,Photos} from '../components/Handover'
+import Inbox from '../components/Inbox'
+import License from '../components/License'
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -5,7 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import {
   HiOutlineUser, HiOutlineBookOpen, HiOutlineCog,
   HiOutlineLogout, HiOutlineClock, HiOutlineCheckCircle, HiOutlineXCircle,
-  HiOutlineStar, HiOutlineGift, HiOutlineTag
+  HiOutlineStar, HiOutlineGift, HiOutlineTag, HiOutlineMenuAlt2, HiOutlineX
 } from 'react-icons/hi'
 import { MdDirectionsCar } from 'react-icons/md'
 
@@ -31,6 +34,12 @@ export default function DashboardPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('bookings')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const selectTab = (tabId) => {
+    setActiveTab(tabId)
+    setSidebarOpen(false)
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }
   const [filterStatus, setFilterStatus] = useState('all')
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -100,10 +109,11 @@ export default function DashboardPage() {
   }, [user, navigate])
 
   const handleCancelBooking = async (id) => {
-    if (!window.confirm('Are you sure you want to cancel this booking?')) return
     try {
-      await axios.patch(`/api/bookings/${id}/cancel`)
-      setBookings(prev => prev.map(b => b._id === id ? { ...b, status: 'cancelled' } : b))
+      const {data}=await axios.get('/api/bookings/'+id+'/refund-preview')
+      if(!window.confirm('Cancel this reservation? Estimated refund: ₹'+data.amount.toLocaleString('en-IN')))return
+      const result=await axios.patch('/api/bookings/'+id+'/cancel',{expectedRefund:data.amount})
+      setBookings(prev=>prev.map(b=>b._id===id?{...b,...result.data.booking}:b))
       toast.success('Booking cancelled successfully')
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to cancel booking')
@@ -128,7 +138,7 @@ export default function DashboardPage() {
     { label: 'Total Trips', value: bookings.length },
     { label: 'Completed', value: bookings.filter(b => b.status === 'completed').length },
     { label: 'RidePoints', value: user?.loyaltyPoints || 0 },
-    { label: 'Total Spent', value: `₹${bookings.filter(b => b.status === 'completed').reduce((a, b) => a + (b.totalAmount || 0), 0).toLocaleString()}` },
+    { label: 'Total Spent', value: `₹${bookings.filter(b => b.status === 'completed').reduce((a, b) => a + (b.totalAmount+(b.extensionTotal||0)-b.deposit+(b.deduction||0)), 0).toLocaleString()}` },
   ]
 
   const [reviewModal, setReviewModal] = useState(false)
@@ -172,30 +182,125 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-dark-950 pt-20">
+    <div className="min-h-screen bg-dark-950 pt-16 lg:pt-20 overflow-x-hidden">
       <div className="bg-dark-900 border-b border-dark-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <div className="flex items-center gap-5">
-            <div className="w-16 h-16 bg-brand-500 flex items-center justify-center text-white font-display text-2xl">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+          <div className="flex items-center gap-4 sm:gap-5">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 bg-brand-500 flex items-center justify-center text-white font-display text-xl sm:text-2xl flex-shrink-0">
               {user?.name?.charAt(0).toUpperCase()}
             </div>
-            <div>
-              <h1 className="font-display text-4xl text-white">{user?.name?.toUpperCase()}</h1>
-              <p className="text-dark-400 font-body text-sm">{user?.email} • Member since {user?.createdAt ? new Date(user.createdAt).getFullYear() : '2025'}</p>
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl sm:text-4xl text-white truncate">{user?.name?.toUpperCase()}</h1>
+              <p className="text-dark-400 font-body text-xs sm:text-sm break-all">{user?.email} • Member since {user?.createdAt ? new Date(user.createdAt).getFullYear() : '2025'}</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Sidebar */}
-          <div className="lg:col-span-1">
+      {/* Mobile Sidebar Toggle Bar */}
+      <div className="lg:hidden sticky top-16 z-30 bg-dark-900/95 backdrop-blur-md border-b border-dark-800 px-4 py-3 flex items-center justify-between gap-3">
+        <button
+          onClick={() => setSidebarOpen(true)}
+          aria-label="Open dashboard menu"
+          className="inline-flex items-center gap-2 bg-dark-800 border border-dark-700 hover:border-brand-500 text-white px-3.5 py-2 font-heading text-xs tracking-widest uppercase transition-colors"
+        >
+          <HiOutlineMenuAlt2 className="text-lg text-brand-400" />
+          Menu
+        </button>
+        <span className="font-heading text-xs tracking-widest uppercase text-brand-400 truncate">
+          {tabs.find(t => t.id === activeTab)?.label}
+        </span>
+      </div>
+
+      {/* Mobile Slide-Over Sidebar Drawer */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setSidebarOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-dark-900 border-r border-dark-800 flex flex-col shadow-2xl">
+            <div className="px-5 py-4 border-b border-dark-800 flex items-center justify-between">
+              <span className="font-heading text-sm tracking-widest uppercase text-white">Dashboard Menu</span>
+              <button
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close dashboard menu"
+                className="p-1.5 text-dark-400 hover:text-white transition-colors"
+              >
+                <HiOutlineX className="text-xl" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {tabs.map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => selectTab(tab.id)}
+                  className={`w-full flex items-center gap-3 px-5 py-4 text-left border-b border-dark-800 transition-colors font-heading text-sm tracking-wider uppercase ${
+                    activeTab === tab.id
+                      ? 'bg-brand-500/10 text-brand-400 border-l-4 border-l-brand-500'
+                      : 'text-dark-400 hover:text-white hover:bg-dark-800'
+                  }`}
+                >
+                  <tab.icon className="text-lg flex-shrink-0" /> {tab.label}
+                </button>
+              ))}
+              <div className="p-5 border-b border-dark-800">
+                <h4 className="font-heading text-xs uppercase tracking-widest text-dark-400 mb-3">Stats</h4>
+                <div className="space-y-2.5">
+                  {stats.map(stat => (
+                    <div key={stat.label} className="flex justify-between items-center">
+                      <span className="text-dark-400 text-sm font-body">{stat.label}</span>
+                      <span className="font-heading font-semibold text-brand-400 text-sm">{stat.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="bg-brand-500 p-5 text-white">
+                <div className="flex items-center gap-2 mb-2">
+                  <HiOutlineGift className="text-xl" />
+                  <h4 className="font-heading text-xs uppercase tracking-widest">Refer & Earn</h4>
+                </div>
+                <p className="text-[10px] opacity-90 mb-3 uppercase tracking-wider leading-relaxed">
+                  Share your code & get 500 bonus points on their first trip!
+                </p>
+                <div className="bg-white/10 border border-white/20 p-3 flex items-center justify-between gap-2">
+                  <span className="font-heading font-bold tracking-widest text-xs truncate">{user?.referralCode || 'RIDE-' + user?._id?.slice(-6).toUpperCase()}</span>
+                  <button
+                    onClick={() => {
+                      const code = user?.referralCode || 'RIDE-' + user?._id?.slice(-6).toUpperCase()
+                      navigator.clipboard.writeText(code)
+                      toast.success('Referral code copied!')
+                    }}
+                    className="text-[10px] uppercase font-bold hover:underline flex-shrink-0"
+                  >
+                    Copy
+                  </button>
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setSidebarOpen(false)
+                logout()
+              }}
+              className="w-full flex items-center gap-3 px-5 py-4 text-red-400 hover:bg-dark-800 transition-colors font-heading text-sm tracking-wider uppercase border-t border-dark-800"
+            >
+              <HiOutlineLogout className="text-lg flex-shrink-0" /> Logout
+            </button>
+          </aside>
+        </div>
+      )}
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <Inbox user={user}/>
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 lg:gap-8">
+          {/* Desktop Sidebar */}
+          <div className="hidden lg:block lg:col-span-1">
             <div className="bg-dark-900 border border-dark-800 overflow-hidden">
               {tabs.map(tab => (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => selectTab(tab.id)}
                   className={`w-full flex items-center gap-3 px-5 py-4 text-left border-b border-dark-800 last:border-0 transition-colors font-heading text-sm tracking-wider uppercase ${
                     activeTab === tab.id
                       ? 'bg-brand-500/10 text-brand-400 border-l-2 border-l-brand-500'
@@ -252,14 +357,14 @@ export default function DashboardPage() {
           </div>
 
           {/* Main content */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-3 min-w-0">
             {/* Bookings Tab */}
             {activeTab === 'bookings' && (
               <div>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
                   <h2 className="font-display text-3xl text-white">MY BOOKINGS</h2>
-                  <div className="flex gap-2">
-                    {['all', 'active', 'upcoming', 'completed'].map(status => (
+                  <div className="flex flex-wrap gap-2">
+                    {['all','held','confirmed','active','completed','cancelled'].map(status => (
                       <button
                         key={status}
                         onClick={() => setFilterStatus(status)}
@@ -289,7 +394,7 @@ export default function DashboardPage() {
                       <button onClick={() => window.location.reload()} className="btn-primary">Try Again</button>
                     </div>
                   ) : filteredBookings.map(booking => {
-                    const sc = statusConfig[booking.status] || statusConfig.upcoming
+                    const sc = statusConfig[booking.status] || {...statusConfig.upcoming,label:booking.status}
                     const vehicle = booking.vehicle || {}
                     return (
                       <div key={booking._id} className="bg-dark-900 border border-dark-800 hover:border-dark-700 transition-colors overflow-hidden">
@@ -309,22 +414,28 @@ export default function DashboardPage() {
                               <div className="flex flex-wrap gap-4 text-sm">
                                 <div>
                                   <div className="text-dark-500 text-xs font-heading uppercase tracking-wider">Pickup</div>
-                                  <div className="text-dark-200 font-body">{new Date(booking.pickupDate).toLocaleDateString()}</div>
+                                  <div className="text-dark-200 font-body">{booking.pickupDate.slice(0,10)} {booking.pickupTime} IST</div>
                                 </div>
                                 <div>
                                   <div className="text-dark-500 text-xs font-heading uppercase tracking-wider">Return</div>
-                                  <div className="text-dark-200 font-body">{new Date(booking.returnDate).toLocaleDateString()}</div>
+                                  <div className="text-dark-200 font-body">{booking.returnDate.slice(0,10)} {booking.returnTime} IST</div>
                                 </div>
                                 <div>
                                   <div className="text-dark-500 text-xs font-heading uppercase tracking-wider">Duration</div>
-                                  <div className="text-dark-200 font-body">{booking.days} days</div>
+                                  <div className="text-dark-200 font-body">{(booking.hours||booking.days*24)+(booking.extensionHours||0)} hours</div>
                                 </div>
                               </div>
                             </div>
-                            <div className="text-right flex-shrink-0">
+                            <div className="w-full sm:w-auto text-left sm:text-right flex-shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-dark-800">
                               <div className="font-display text-2xl text-brand-400 mb-1">₹{booking.totalAmount.toLocaleString()}</div>
                               <div className="text-dark-500 text-xs font-body mb-3">#{booking.bookingId}</div>
-                              {['pending', 'confirmed'].includes(booking.status) && (
+                              <Photos booking={booking}/>
+                              {booking.status==='active'&&<Extend booking={booking}/>}
+                              <p className="text-sm text-dark-200">Payment · {booking.paymentStatus}</p>
+                              {booking.depositStatus&&<p>Deposit · {booking.depositStatus} {booking.deduction>0&&('− ₹'+booking.deduction+' '+booking.settlementReason)}</p>}
+                              {booking.status==='confirmed'&&booking.pickupCode&&<p className="text-brand-400">Pickup code · {booking.pickupCode}</p>}
+                              <details className="text-xs my-2"><summary>History</summary>{booking.history?.map(h=><p key={h._id}>{h.status} · {new Date(h.at).toLocaleString()}</p>)}</details>
+                              {['held','pending', 'confirmed'].includes(booking.status) && (
                                 <button 
                                   onClick={() => handleCancelBooking(booking._id)}
                                   className="text-red-400 border border-red-400/30 px-4 py-1.5 text-xs font-heading uppercase tracking-wider hover:bg-red-400/10 transition-colors"
@@ -332,8 +443,8 @@ export default function DashboardPage() {
                                   Cancel
                                 </button>
                               )}
-                              {booking.status === 'completed' && (
-                                <div className="flex gap-2">
+                              {['extended','completed'].includes(booking.status) && (
+                                <div className="flex flex-wrap sm:justify-end gap-2 mt-2">
                                   <button 
                                     onClick={() => handleDownloadInvoice(booking._id, booking.bookingId)}
                                     className="text-white bg-dark-800 border border-dark-700 px-4 py-1.5 text-xs font-heading uppercase tracking-wider hover:bg-dark-700 transition-colors"
@@ -375,8 +486,8 @@ export default function DashboardPage() {
 
             {/* Profile Tab */}
             {activeTab === 'profile' && (
-              <form onSubmit={handleUpdateProfile} className="bg-dark-900 border border-dark-800 p-8">
-                <h2 className="font-display text-3xl text-white mb-8">MY PROFILE</h2>
+              <form onSubmit={handleUpdateProfile} className="bg-dark-900 border border-dark-800 p-5 sm:p-8">
+                <h2 className="font-display text-2xl sm:text-3xl text-white mb-6 sm:mb-8">MY PROFILE</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div>
                     <label className="font-heading text-xs tracking-widest uppercase text-dark-400 mb-2 block">Full Name</label>
@@ -446,8 +557,8 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                <div className="mt-8 p-6 bg-dark-800 border border-dark-700">
-                  <div className="flex items-center justify-between">
+                <div className="mt-8 p-4 sm:p-6 bg-dark-800 border border-dark-700">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <h4 className="font-heading text-sm text-white uppercase tracking-widest mb-1">Verification Status</h4>
                       <p className="text-dark-400 text-xs font-body">Your identity must be verified by our admin before booking.</p>
@@ -474,40 +585,35 @@ export default function DashboardPage() {
                   </div>
                   {profileForm.drivingLicenseImage && (
                     <div className="mt-4 border border-dark-700 p-2 w-40 h-24 overflow-hidden bg-dark-900 flex items-center justify-center">
-                      <img 
-                        src={getImageUrl(profileForm.drivingLicenseImage)} 
-                        alt="License" 
-                        className="w-full h-full object-contain" 
-                        onError={(e) => e.target.style.display = 'none'}
-                      />
+                      <License id={user._id} version={profileForm.drivingLicenseImage}/>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-8 pt-6 border-t border-dark-700 flex justify-between items-center">
+                <div className="mt-8 pt-6 border-t border-dark-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <p className="text-dark-500 text-xs font-body">Account role: <span className="text-brand-400 uppercase tracking-widest">{user?.role}</span></p>
-                  <button type="submit" className="btn-primary">Save & Submit for Verification</button>
+                  <button type="submit" className="btn-primary w-full sm:w-auto text-sm">Save & Submit for Verification</button>
                 </div>
               </form>
             )}
 
             {/* Settings Tab */}
             {activeTab === 'settings' && (
-              <div className="bg-dark-900 border border-dark-800 p-8">
-                <h2 className="font-display text-3xl text-white mb-8">SETTINGS</h2>
-                <div className="space-y-6">
+              <div className="bg-dark-900 border border-dark-800 p-5 sm:p-8">
+                <h2 className="font-display text-2xl sm:text-3xl text-white mb-6 sm:mb-8">SETTINGS</h2>
+                <div className="space-y-4 sm:space-y-6">
                   {[
                     { title: 'Email Notifications', desc: 'Booking confirmations, reminders, and offers', enabled: true },
                     { title: 'SMS Alerts', desc: 'Real-time booking status updates via SMS', enabled: true },
                     { title: 'Promotional Emails', desc: 'Deals, discounts, and fleet updates', enabled: false },
                     { title: 'Two-Factor Authentication', desc: 'Extra security for your account', enabled: false },
                   ].map(setting => (
-                    <div key={setting.title} className="flex items-center justify-between py-4 border-b border-dark-800 last:border-0">
-                      <div>
+                    <div key={setting.title} className="flex items-center justify-between gap-4 py-4 border-b border-dark-800 last:border-0">
+                      <div className="min-w-0">
                         <div className="font-heading font-semibold text-white text-sm tracking-wide">{setting.title}</div>
                         <div className="text-dark-400 text-xs mt-0.5">{setting.desc}</div>
                       </div>
-                      <div className={`w-12 h-6 relative cursor-pointer transition-colors ${setting.enabled ? 'bg-brand-500' : 'bg-dark-700'}`}>
+                      <div className={`w-12 h-6 flex-shrink-0 relative cursor-pointer transition-colors ${setting.enabled ? 'bg-brand-500' : 'bg-dark-700'}`}>
                         <div className={`absolute top-1 w-4 h-4 bg-white transition-transform ${setting.enabled ? 'translate-x-7' : 'translate-x-1'}`} />
                       </div>
                     </div>

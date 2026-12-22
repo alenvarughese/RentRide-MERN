@@ -1,9 +1,10 @@
+import {allPages} from '../utils/pages'
 import { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { HiOutlineFilter, HiOutlineSearch, HiOutlineAdjustments, HiX } from 'react-icons/hi'
 import axios from 'axios'
 import { vehicleTypes } from '../utils/mockData'
-import VehicleCard from '../components/vehicles/VehicleCard'
+import FleetGrid from '../components/FleetGrid'
 
 const transmissions = ['All', 'Automatic', 'Manual']
 const fuelTypes = ['All', 'Petrol', 'Diesel', 'Electric']
@@ -37,27 +38,20 @@ export default function VehiclesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  useEffect(() => {
-    const fetchVehicles = async () => {
-      try {
-        console.log('📡 Fetching vehicles from:', axios.defaults.baseURL + '/api/vehicles')
-        const { data } = await axios.get('/api/vehicles')
-        console.log('✅ Vehicles received:', data.count)
-        setVehicles(data.vehicles || [])
-      } catch (err) {
-        console.error('❌ API Error:', err)
-        setError(err.response?.data?.message || 'Failed to fetch vehicles')
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchVehicles()
-  }, [])
+  const dates=new URLSearchParams()
+  for(const key of ['pickupDate','pickupTime','returnDate','returnTime','location'])if(searchParams.get(key))dates.set(key,searchParams.get(key))
+  const windowQuery=dates.toString()
+  useEffect(()=>{
+    let active=true
+    setLoading(true);setError(null)
+    allPages('/api/vehicles','vehicles',Object.fromEntries(new URLSearchParams(windowQuery))).then(({data})=>{if(active)setVehicles(data.vehicles)}).catch(e=>{if(active)setError(e.response?.data?.message||'Could not load vehicles')}).finally(()=>{if(active)setLoading(false)})
+    return ()=>{active=false}
+  },[windowQuery])
 
   const filtered = useMemo(() => {
     let result = [...vehicles]
     // Filter for only 'available' status vehicles for users
-    result = result.filter(v => v.status === 'available')
+    result = result.filter(v => v.status === 'available'||(dates.has('pickupDate')&&v.status==='rented')).map(v=>dates.has('pickupDate')?{...v,available:true}:v)
     
     if (activeType !== 'all') result = result.filter(v => v.type === activeType)
     if (activeTransmission !== 'All') result = result.filter(v => v.transmission === activeTransmission)
@@ -76,10 +70,11 @@ export default function VehiclesPage() {
       case 'rating': return result.sort((a, b) => b.rating - a.rating)
       default: return result.sort((a, b) => b.reviewCount - a.reviewCount)
     }
-  }, [vehicles, activeType, activeTransmission, activeFuel, availableOnly, searchQ, maxPrice, sortBy])
+  }, [vehicles, activeType, activeTransmission, activeFuel, availableOnly, searchQ, maxPrice, sortBy, windowQuery])
 
   const FilterPanel = () => (
     <aside className="w-full space-y-6">
+       {dates.has('pickupDate')&&<p className="text-brand-400 text-sm">IST · {dates.get('pickupDate')} {dates.get('pickupTime')} – {dates.get('returnDate')} {dates.get('returnTime')}</p>}
       {/* Search */}
       <div>
         <label className="font-heading text-xs tracking-widest uppercase text-dark-400 mb-2 block">Search</label>
@@ -205,7 +200,7 @@ export default function VehiclesPage() {
       <div className="bg-dark-900 border-b border-dark-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <p className="section-subtitle mb-2">Explore Our Fleet</p>
-          <h1 className="font-display text-5xl md:text-6xl text-white">
+          <h1 className="font-display text-4xl sm:text-5xl md:text-6xl text-white">
             {activeType === 'all' ? 'ALL VEHICLES' : vehicleTypes.find(t => t.id === activeType)?.label.toUpperCase() || 'VEHICLES'}
           </h1>
         </div>
@@ -227,11 +222,11 @@ export default function VehiclesPage() {
           {/* Main content */}
           <div className="flex-1 min-w-0">
             {/* Toolbar */}
-            <div className="flex items-center justify-between mb-6 gap-4">
+            <div className="flex flex-wrap items-center justify-between mb-6 gap-3">
               <p className="text-dark-400 text-sm font-body">
                 <span className="text-white font-semibold">{filtered.length}</span> vehicles found
               </p>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   onClick={() => setMobileFilterOpen(true)}
                   className="lg:hidden btn-outline text-sm py-2 flex items-center gap-2"
@@ -264,11 +259,7 @@ export default function VehiclesPage() {
                 <button onClick={() => window.location.reload()} className="btn-primary">Try Again</button>
               </div>
             ) : filtered.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {filtered.map(vehicle => (
-                  <VehicleCard key={vehicle._id} vehicle={vehicle} />
-                ))}
-              </div>
+              <FleetGrid key={searchParams.toString()} vehicles={filtered} query={windowQuery}/>
             ) : (
               <div className="flex flex-col items-center justify-center py-24 text-center">
                 <div className="text-6xl mb-4">🔍</div>
@@ -285,7 +276,7 @@ export default function VehiclesPage() {
       {mobileFilterOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMobileFilterOpen(false)} />
-          <div className="absolute right-0 top-0 bottom-0 w-80 bg-dark-900 overflow-y-auto p-6">
+          <div className="absolute right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-dark-900 overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-6">
               <h3 className="font-heading font-semibold tracking-widest uppercase text-white">Filters</h3>
               <button onClick={() => setMobileFilterOpen(false)} className="text-dark-400 hover:text-white text-xl">

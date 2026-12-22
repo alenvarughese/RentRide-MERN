@@ -11,7 +11,7 @@ router.post('/', protect, async (req, res) => {
 
     // Verify booking belongs to user and is completed
     const booking = await Booking.findOne({
-      _id: bookingId,
+      _id: bookingId, vehicle:vehicleId,
       user: req.user._id,
       status: 'completed'
     })

@@ -7,12 +7,14 @@ import toast from 'react-hot-toast'
 
 export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' })
+  const [mfa,setMfa]=useState(false)
   const [showPwd, setShowPwd] = useState(false)
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const from = location.state?.from?.pathname || '/dashboard'
+  const redirect = new URLSearchParams(location.search).get('redirect')
+  const from = redirect?.startsWith('/vehicles/') ? redirect : (location.state?.from?.pathname || '/dashboard')
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -22,24 +24,12 @@ export default function LoginPage() {
     }
     setLoading(true)
     try {
-      await login(form.email, form.password)
+      await login(form.email, form.password,form.code)
       toast.success('Welcome back!')
       navigate(from, { replace: true })
     } catch (err) {
+      if(err.response?.data?.mfa)setMfa(true)
       toast.error(err?.response?.data?.message || 'Invalid credentials')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Demo login
-  const demoLogin = async () => {
-    setLoading(true)
-    try {
-      setForm({ email: 'demo@rentride.in', password: 'demo123' })
-      await new Promise(r => setTimeout(r, 800))
-      toast.success('Logged in as Demo User')
-      navigate('/dashboard')
     } finally {
       setLoading(false)
     }
@@ -73,7 +63,7 @@ export default function LoginPage() {
             </p>
           </div>
           <div className="flex gap-6">
-            {[{ value: '1,200+', label: 'Vehicles' }, { value: '100+', label: 'Cities' }, { value: '4.8★', label: 'Rating' }].map(s => (
+            {[{value:'4h',label:'Minimum'},{value:'90d',label:'Maximum'},{value:'IST',label:'Rental time'}].map(s => (
               <div key={s.label}>
                 <div className="font-display text-2xl text-brand-400">{s.value}</div>
                 <div className="text-dark-500 text-xs font-heading uppercase tracking-widest">{s.label}</div>
@@ -134,6 +124,7 @@ export default function LoginPage() {
               </div>
             </div>
 
+            {mfa&&<input className="input-field" required inputMode="numeric" autoComplete="one-time-code" placeholder="Authenticator code" value={form.code||''} onChange={e=>setForm({...form,code:e.target.value})}/>}
             <button
               type="submit"
               disabled={loading}
@@ -146,23 +137,6 @@ export default function LoginPage() {
               )}
             </button>
           </form>
-
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-dark-700" />
-            </div>
-            <div className="relative flex justify-center">
-              <span className="bg-dark-950 px-4 text-dark-500 text-xs font-heading uppercase tracking-wider">or</span>
-            </div>
-          </div>
-
-          <button
-            onClick={demoLogin}
-            disabled={loading}
-            className="w-full btn-outline py-3 text-sm"
-          >
-            Try Demo Account
-          </button>
 
           <p className="text-center text-dark-400 text-sm mt-6 font-body">
             Don't have an account?{' '}

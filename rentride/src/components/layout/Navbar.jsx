@@ -26,6 +26,7 @@ export default function Navbar({ transparent }) {
     logout()
     navigate('/')
     setUserMenuOpen(false)
+    setMobileOpen(false)
   }
 
   const navLinks = [
@@ -118,7 +119,9 @@ export default function Navbar({ transparent }) {
           {/* Mobile toggle */}
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="lg:hidden text-dark-300 hover:text-white text-2xl transition-colors"
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+            className="lg:hidden p-2 -mr-2 text-dark-300 hover:text-white text-2xl transition-colors"
           >
             {mobileOpen ? <HiOutlineX /> : <HiOutlineMenuAlt3 />}
           </button>
@@ -127,7 +130,7 @@ export default function Navbar({ transparent }) {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className="lg:hidden bg-dark-950 border-t border-dark-800">
+        <div className="lg:hidden bg-dark-950 border-t border-dark-800 max-h-[calc(100vh-4rem)] overflow-y-auto">
           <div className="px-4 py-6 space-y-1">
             {!isAdmin ? navLinks.map(link => (
               <NavLink

@@ -34,8 +34,8 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  const login = async (email, password) => {
-    const { data } = await axios.post('/api/auth/login', { email, password })
+  const login = async (email, password,code) => {
+    const { data } = await axios.post('/api/auth/login', { email, password,code })
     const { token: newToken, user: userData } = data
     localStorage.setItem('rentride_token', newToken)
     axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`

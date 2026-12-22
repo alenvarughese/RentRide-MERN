@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken')
 const crypto = require('crypto')
 
 const userSchema = new mongoose.Schema({
+  deletedAt:Date,deletedBy:mongoose.Schema.Types.ObjectId,reservationVersion:{type:Number,default:0},
   name: { type: String, required: [true, 'Name is required'], trim: true, maxlength: 100 },
   email: { 
     type: String, 
@@ -28,10 +29,13 @@ const userSchema = new mongoose.Schema({
   address: {
     street: String, city: String, state: String, pincode: String,
   },
-  resetPasswordToken: String,
+  emailVerifiedAt:Date,
+  emailCode:{type:String,select:false},emailExpires:Date,
+  lastTotp:{type:Number,select:false},sessionVersion:{type:Number,default:0},
+  resetPasswordToken: {type:String,select:false},
   resetPasswordExpire: Date,
   loyaltyPoints: { type: Number, default: 0 },
-  referralCode: { type: String, unique: true },
+  referralCode: { type: String, unique: true, sparse: true },
   referredBy: { type: String },
 }, { timestamps: true })
 
@@ -51,8 +55,8 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
 }
 
 userSchema.methods.getSignedJwtToken = function () {
-  return jwt.sign({ id: this._id, role: this.role }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE || '30d',
+  return jwt.sign({ id: this._id, role: this.role, version:this.sessionVersion }, process.env.JWT_SECRET, {
+    expiresIn: this.role==='admin'?'2h':process.env.JWT_EXPIRE || '1d',
   })
 }
 
