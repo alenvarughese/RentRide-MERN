@@ -23,8 +23,8 @@ const SuccessPage = () => {
           navigate(`/booking/confirm/${data.bookingId}`)
         }
       } catch (err) {
-        toast.error('Payment verification failed.')
-        navigate('/vehicles')
+        toast.error(err.response?.data?.message||'Payment confirmation pending. Check your dashboard before retrying.')
+        navigate('/dashboard')
       } finally {
         setVerifying(false)
       }

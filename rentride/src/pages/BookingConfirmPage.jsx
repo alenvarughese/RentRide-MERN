@@ -39,7 +39,7 @@ export default function BookingConfirmPage() {
         <p className="section-subtitle mb-3">Booking Confirmed</p>
         <h1 className="font-display text-6xl text-white mb-4">YOU'RE ALL SET!</h1>
         <p className="text-dark-300 mb-2">
-          Your booking has been confirmed. A confirmation email has been sent to your registered email address.
+          Your booking has been confirmed. Your pickup code and reservation details are available in your dashboard.
         </p>
         <div className="inline-flex items-center gap-2 bg-dark-800 border border-dark-700 px-6 py-3 my-6">
           <span className="text-dark-400 text-sm font-body">Booking ID:</span>

@@ -1,3 +1,5 @@
+import Inbox from '../components/Inbox'
+import License from '../components/License'
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -100,10 +102,11 @@ export default function DashboardPage() {
   }, [user, navigate])
 
   const handleCancelBooking = async (id) => {
-    if (!window.confirm('Are you sure you want to cancel this booking?')) return
     try {
-      await axios.patch(`/api/bookings/${id}/cancel`)
-      setBookings(prev => prev.map(b => b._id === id ? { ...b, status: 'cancelled' } : b))
+      const {data}=await axios.get('/api/bookings/'+id+'/refund-preview')
+      if(!window.confirm('Cancel this reservation? Estimated refund: ₹'+data.amount.toLocaleString('en-IN')))return
+      const result=await axios.patch('/api/bookings/'+id+'/cancel',{expectedRefund:data.amount})
+      setBookings(prev=>prev.map(b=>b._id===id?{...b,...result.data.booking}:b))
       toast.success('Booking cancelled successfully')
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to cancel booking')
@@ -128,7 +131,7 @@ export default function DashboardPage() {
     { label: 'Total Trips', value: bookings.length },
     { label: 'Completed', value: bookings.filter(b => b.status === 'completed').length },
     { label: 'RidePoints', value: user?.loyaltyPoints || 0 },
-    { label: 'Total Spent', value: `₹${bookings.filter(b => b.status === 'completed').reduce((a, b) => a + (b.totalAmount || 0), 0).toLocaleString()}` },
+    { label: 'Total Spent', value: `₹${bookings.filter(b => b.status === 'completed').reduce((a, b) => a + (b.totalAmount-b.deposit+(b.deduction||0)), 0).toLocaleString()}` },
   ]
 
   const [reviewModal, setReviewModal] = useState(false)
@@ -188,6 +191,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Inbox user={user}/>
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           {/* Sidebar */}
           <div className="lg:col-span-1">
@@ -259,7 +263,7 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="font-display text-3xl text-white">MY BOOKINGS</h2>
                   <div className="flex gap-2">
-                    {['all', 'active', 'upcoming', 'completed'].map(status => (
+                    {['all','held','confirmed','active','completed','cancelled'].map(status => (
                       <button
                         key={status}
                         onClick={() => setFilterStatus(status)}
@@ -289,7 +293,7 @@ export default function DashboardPage() {
                       <button onClick={() => window.location.reload()} className="btn-primary">Try Again</button>
                     </div>
                   ) : filteredBookings.map(booking => {
-                    const sc = statusConfig[booking.status] || statusConfig.upcoming
+                    const sc = statusConfig[booking.status] || {...statusConfig.upcoming,label:booking.status}
                     const vehicle = booking.vehicle || {}
                     return (
                       <div key={booking._id} className="bg-dark-900 border border-dark-800 hover:border-dark-700 transition-colors overflow-hidden">
@@ -309,22 +313,26 @@ export default function DashboardPage() {
                               <div className="flex flex-wrap gap-4 text-sm">
                                 <div>
                                   <div className="text-dark-500 text-xs font-heading uppercase tracking-wider">Pickup</div>
-                                  <div className="text-dark-200 font-body">{new Date(booking.pickupDate).toLocaleDateString()}</div>
+                                  <div className="text-dark-200 font-body">{booking.pickupDate.slice(0,10)} {booking.pickupTime} IST</div>
                                 </div>
                                 <div>
                                   <div className="text-dark-500 text-xs font-heading uppercase tracking-wider">Return</div>
-                                  <div className="text-dark-200 font-body">{new Date(booking.returnDate).toLocaleDateString()}</div>
+                                  <div className="text-dark-200 font-body">{booking.returnDate.slice(0,10)} {booking.returnTime} IST</div>
                                 </div>
                                 <div>
                                   <div className="text-dark-500 text-xs font-heading uppercase tracking-wider">Duration</div>
-                                  <div className="text-dark-200 font-body">{booking.days} days</div>
+                                  <div className="text-dark-200 font-body">{booking.hours||booking.days*24} hours</div>
                                 </div>
                               </div>
                             </div>
                             <div className="text-right flex-shrink-0">
                               <div className="font-display text-2xl text-brand-400 mb-1">₹{booking.totalAmount.toLocaleString()}</div>
                               <div className="text-dark-500 text-xs font-body mb-3">#{booking.bookingId}</div>
-                              {['pending', 'confirmed'].includes(booking.status) && (
+                              <p className="text-sm text-dark-200">Payment · {booking.paymentStatus}</p>
+                              {booking.depositStatus&&<p>Deposit · {booking.depositStatus} {booking.deduction>0&&('− ₹'+booking.deduction+' '+booking.settlementReason)}</p>}
+                              {booking.status==='confirmed'&&booking.pickupCode&&<p className="text-brand-400">Pickup code · {booking.pickupCode}</p>}
+                              <details className="text-xs my-2"><summary>History</summary>{booking.history?.map(h=><p key={h._id}>{h.status} · {new Date(h.at).toLocaleString()}</p>)}</details>
+                              {['held','pending', 'confirmed'].includes(booking.status) && (
                                 <button 
                                   onClick={() => handleCancelBooking(booking._id)}
                                   className="text-red-400 border border-red-400/30 px-4 py-1.5 text-xs font-heading uppercase tracking-wider hover:bg-red-400/10 transition-colors"
@@ -474,12 +482,7 @@ export default function DashboardPage() {
                   </div>
                   {profileForm.drivingLicenseImage && (
                     <div className="mt-4 border border-dark-700 p-2 w-40 h-24 overflow-hidden bg-dark-900 flex items-center justify-center">
-                      <img 
-                        src={getImageUrl(profileForm.drivingLicenseImage)} 
-                        alt="License" 
-                        className="w-full h-full object-contain" 
-                        onError={(e) => e.target.style.display = 'none'}
-                      />
+                      <License id={user._id} version={profileForm.drivingLicenseImage}/>
                     </div>
                   )}
                 </div>

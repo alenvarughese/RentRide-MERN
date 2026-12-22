@@ -32,8 +32,8 @@ export default function RegisterPage() {
       return
     }
 
-    if (form.password.length < 6) {
-      toast.error('Password must be at least 6 characters')
+    if (form.password.length < 10) {
+      toast.error('Password must be at least 10 characters')
       return
     }
 
@@ -89,10 +89,10 @@ export default function RegisterPage() {
             </p>
             <div className="mt-8 space-y-3">
               {[
-                'Access 1,200+ vehicles across India',
+                'Browse the available fleet',
                 'Instant booking & confirmation',
                 'Fully insured every ride',
-                '24/7 roadside support',
+                'Track support enquiries',
               ].map(item => (
                 <div key={item} className="flex items-center gap-3 text-dark-300 text-sm">
                   <div className="w-5 h-5 bg-brand-500/20 border border-brand-500/50 flex items-center justify-center flex-shrink-0">
@@ -103,7 +103,7 @@ export default function RegisterPage() {
               ))}
             </div>
           </div>
-          <p className="text-dark-600 text-xs font-body">© 2025 RentRide. All rights reserved.</p>
+          <p className="text-dark-600 text-xs font-body">© {new Date().getFullYear()} RentRide. All rights reserved.</p>
         </div>
       </div>
 

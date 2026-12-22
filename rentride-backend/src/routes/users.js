@@ -96,6 +96,8 @@ router.put('/change-password', protect, async (req, res) => {
     if (!(await user.matchPassword(currentPassword))) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect' })
     }
+    if(typeof newPassword!=='string'||newPassword.length<10||Buffer.byteLength(newPassword)>72)return res.status(400).json({message:'Use 10 or more characters, up to 72 bytes'})
+    user.sessionVersion+=1
     user.password = newPassword
     await user.save()
     res.json({ success: true, message: 'Password updated successfully' })

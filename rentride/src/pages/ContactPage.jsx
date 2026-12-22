@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { useState } from 'react'
 import { HiOutlinePhone, HiOutlineMail, HiOutlineLocationMarker, HiOutlineClock, HiArrowRight } from 'react-icons/hi'
 import toast from 'react-hot-toast'
@@ -9,10 +10,12 @@ export default function ContactPage() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setLoading(true)
-    await new Promise(r => setTimeout(r, 1200))
-    toast.success('Message sent! We\'ll get back to you within 24 hours.')
-    setForm({ name: '', email: '', subject: '', message: '' })
-    setLoading(false)
+    try {
+      const {data}=await axios.post('/api/support',form)
+      toast.success('Ticket created: '+data.ticket,{duration:10000})
+      setForm({name:'',email:'',subject:'',message:''})
+    }catch(err){toast.error(err.response?.data?.message||'Ticket could not be sent. Please retry.')}
+    finally{setLoading(false)}
   }
 
   return (
@@ -33,10 +36,8 @@ export default function ContactPage() {
               <h2 className="font-heading font-semibold text-white tracking-widest uppercase mb-6 text-sm">Contact Info</h2>
               <div className="space-y-5">
                 {[
-                  { icon: HiOutlinePhone, label: 'Phone', value: '+91 12345 67890', sub: 'Mon–Sat, 8am–8pm' },
-                  { icon: HiOutlineMail, label: 'Email', value: 'hello@rentride.in', sub: 'We reply within 24hrs' },
-                  { icon: HiOutlineLocationMarker, label: 'Address', value: '123 Fleet Street, Mumbai', sub: 'Maharashtra, India 400001' },
-                  { icon: HiOutlineClock, label: 'Support Hours', value: '24/7 Emergency Line', sub: 'Mon–Sat: 8am–8pm regular' },
+                  {icon:HiOutlineMail,label:'Booking support',value:'Use the form to open a ticket',sub:'Keep your ticket number for follow-up.'},
+                  {icon:HiOutlineLocationMarker,label:'Pickup',value:'See your vehicle listing',sub:'Confirm the handover point before travel.'},
                 ].map(item => (
                   <div key={item.label} className="flex items-start gap-4">
                     <div className="w-10 h-10 bg-brand-500/10 border border-brand-500/30 flex items-center justify-center flex-shrink-0">
@@ -56,10 +57,10 @@ export default function ContactPage() {
             <div className="bg-dark-900 border border-dark-800 p-6">
               <h3 className="font-heading text-xs uppercase tracking-widest text-dark-400 mb-4">Quick Help</h3>
               <div className="space-y-2">
-                {['How to cancel a booking?', 'Refund policy', 'Driving license requirements', 'Insurance coverage details'].map(q => (
-                  <button key={q} className="w-full text-left text-dark-300 hover:text-brand-400 text-sm transition-colors flex items-center gap-2 py-1 group font-body">
+                {['How to cancel a booking?', 'Refund policy', 'Driving license requirements', 'Insurance coverage details'].map((q,i) => (
+                  <a href={['/cancellation','/cancellation','/how-it-works','/insurance'][i]} key={q} className="w-full text-left text-dark-300 hover:text-brand-400 text-sm transition-colors flex items-center gap-2 py-1 group font-body">
                     <span className="text-dark-700 group-hover:text-brand-500 transition-colors">→</span> {q}
-                  </button>
+                  </a>
                 ))}
               </div>
             </div>

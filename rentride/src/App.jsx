@@ -1,3 +1,4 @@
+import Guide,{guides} from './pages/Guide'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from './context/AuthContext'
@@ -43,6 +44,7 @@ export default function App() {
             {/* Public/User routes shielded from admin */}
             <Route element={<UserOnlyRoute />}>
               <Route index element={<HomePage />} />
+              {Object.keys(guides).map(slug=><Route key={slug} path={slug} element={<Guide slug={slug}/>}/>)}
               <Route path="vehicles" element={<VehiclesPage />} />
               <Route path="vehicles/:id" element={<VehicleDetailPage />} />
               <Route path="about" element={<AboutPage />} />

@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import {allPages} from '../utils/pages'
+import { useState,useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { HiOutlineSearch, HiOutlineLocationMarker, HiArrowRight, HiOutlineShieldCheck, HiOutlineClock, HiOutlineThumbUp } from 'react-icons/hi'
 import { MdElectricCar } from 'react-icons/md'
 import { FaMotorcycle, FaShip, FaTruck } from 'react-icons/fa'
-import { mockVehicles, stats, testimonials, vehicleTypes } from '../utils/mockData'
+import { vehicleTypes } from '../utils/mockData'
 import VehicleCard from '../components/vehicles/VehicleCard'
 
 const featureVehicleTypes = [
@@ -17,16 +18,26 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [location, setLocation] = useState('')
   const navigate = useNavigate()
+  const [fleet,setFleet]=useState([])
+  const [start,setStart]=useState(''),[end,setEnd]=useState('')
+  useEffect(()=>{allPages('/api/vehicles','vehicles').then(({data})=>setFleet(data.vehicles)).catch(()=>setFleet([]))},[])
+  const stats=[{label:'Fleet',value:fleet.length},{label:'Locations',value:new Set(fleet.map(v=>v.location)).size},{label:'Vehicle types',value:new Set(fleet.map(v=>v.type)).size},{label:'Ready now',value:fleet.filter(v=>v.available).length}].map((item,i)=>({...item,bg:i?'bg-dark-800 border border-dark-700':'bg-brand-500'}))
 
   const handleSearch = (e) => {
     e.preventDefault()
     const params = new URLSearchParams()
+    if(start&&end){
+      for(const [key,value] of [['pickup',start],['return',end]]){
+        const [date,time]=value.split('T')
+        params.set(key+'Date',date);params.set(key+'Time',time)
+      }
+    }
     if (searchQuery) params.set('q', searchQuery)
     if (location) params.set('location', location)
     navigate(`/vehicles?${params.toString()}`)
   }
 
-  const featuredVehicles = mockVehicles.filter(v => v.available).slice(0, 4)
+  const featuredVehicles = fleet.filter(v => v.available).slice(0, 4)
 
   return (
     <div className="overflow-x-hidden">
@@ -62,7 +73,7 @@ export default function HomePage() {
             {/* Tag line */}
             <div className="flex items-center gap-3 mb-6 animate-fade-in">
               <div className="h-px w-12 bg-brand-500" />
-              <span className="section-subtitle">India's #1 Vehicle Rental Platform</span>
+              <span className="section-subtitle">Vehicle rentals across India</span>
             </div>
 
             {/* Main heading */}
@@ -71,12 +82,13 @@ export default function HomePage() {
               <span className="text-brand-500 text-glow">ANY</span>THING
             </h1>
             <p className="font-body text-dark-300 text-lg md:text-xl max-w-xl mb-10 leading-relaxed animate-slide-up">
-              Cars, bikes, trucks, boats — our fleet has over 1,000 vehicles across 100+ cities.
+              Find a vehicle for your next trip. Choose a location and check a rental window.
               Book in minutes. No hassle. No hidden fees.
             </p>
 
             {/* Search bar */}
-            <form onSubmit={handleSearch} className="bg-dark-900 border border-dark-700 p-1 flex flex-col sm:flex-row gap-1 max-w-2xl mb-12 animate-fade-in">
+            <div className="grid sm:grid-cols-2 gap-2 max-w-2xl mb-3">{[['Pickup',start,setStart],['Return',end,setEnd]].map(([label,value,set])=><label key={label} className="text-xs text-dark-200">{label} · IST<input form="search" type="datetime-local" className="input-field w-full mt-1" value={value} onChange={e=>set(e.target.value)} required={!!(start||end)}/></label>)}</div>
+            <form id="search" onSubmit={handleSearch} className="bg-dark-900 border border-dark-700 p-1 flex flex-col sm:flex-row gap-1 max-w-2xl mb-12 animate-fade-in">
               <div className="flex items-center gap-3 flex-1 bg-dark-800 px-4 py-3">
                 <HiOutlineSearch className="text-brand-500 text-lg flex-shrink-0" />
                 <input
@@ -145,7 +157,7 @@ export default function HomePage() {
                   {type.icon}
                 </div>
                 <h3 className="font-display text-2xl text-white tracking-wide mb-1">{type.label}</h3>
-                <p className="text-dark-400 text-sm font-body">{type.count}</p>
+                <p className="text-dark-400 text-sm font-body">{fleet.filter(v=>v.type===type.id).length} vehicles</p>
                 <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
                   <HiArrowRight className="text-brand-500 text-xl" />
                 </div>
@@ -232,12 +244,12 @@ export default function HomePage() {
               <p className="section-subtitle mb-3">Why Us</p>
               <h2 className="section-title mb-8">THE RENTRIDE<br />DIFFERENCE</h2>
               <p className="text-dark-400 leading-relaxed mb-10">
-                We've built the most trusted vehicle rental platform in India. Every vehicle is thoroughly inspected, every booking is insured, and our 24/7 support means you're never alone on the road.
+                Compare rates, select your rental period and track your booking in one place.
               </p>
               <div className="space-y-5">
                 {[
                   { icon: HiOutlineShieldCheck, title: 'Fully Insured', desc: 'Every rental comes with comprehensive insurance coverage.' },
-                  { icon: HiOutlineClock, title: '24/7 Support', desc: 'Round-the-clock assistance wherever your journey takes you.' },
+                  { icon: HiOutlineClock, title: 'Booking support', desc: 'Open a ticket for help with a reservation.' },
                   { icon: HiOutlineThumbUp, title: 'Verified Fleet', desc: 'All vehicles are regularly serviced, inspected, and sanitized.' },
                 ].map(feature => (
                   <div key={feature.title} className="flex items-start gap-5 group">
@@ -258,12 +270,7 @@ export default function HomePage() {
 
             {/* Stats grid */}
             <div className="grid grid-cols-2 gap-4">
-              {[
-                { value: '1,200+', label: 'Vehicles Available', bg: 'bg-brand-500' },
-                { value: '100+', label: 'Cities Covered', bg: 'bg-dark-800 border border-dark-700' },
-                { value: '50,000+', label: 'Trips Completed', bg: 'bg-dark-800 border border-dark-700' },
-                { value: '4.8 / 5', label: 'Customer Rating', bg: 'bg-dark-800 border border-dark-700' },
-              ].map((item, i) => (
+              {stats.map((item, i) => (
                 <div key={i} className={`${item.bg} p-8 flex flex-col justify-end aspect-square`}>
                   <div className={`font-display text-4xl ${item.bg.includes('brand') ? 'text-white' : 'text-brand-400'} mb-1`}>
                     {item.value}
@@ -274,38 +281,6 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── TESTIMONIALS ─── */}
-      <section className="py-24 bg-dark-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-14">
-            <p className="section-subtitle mb-3">Reviews</p>
-            <h2 className="section-title">WHAT RENTERS<br />SAY</h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map(t => (
-              <div key={t.id} className="bg-dark-800 border border-dark-700 p-8 relative group hover:border-brand-500/50 transition-colors">
-                <div className="absolute top-6 right-6 text-brand-500/30 font-display text-6xl leading-none">"</div>
-                <div className="flex gap-1 mb-4">
-                  {[...Array(t.rating)].map((_, i) => (
-                    <span key={i} className="text-brand-400 text-sm">★</span>
-                  ))}
-                </div>
-                <p className="text-dark-300 text-sm leading-relaxed mb-6 relative z-10">{t.text}</p>
-                <div className="flex items-center gap-4 border-t border-dark-700 pt-5">
-                  <div className="w-10 h-10 bg-brand-500 flex items-center justify-center font-heading font-bold text-white text-sm">
-                    {t.avatar}
-                  </div>
-                  <div>
-                    <div className="font-heading font-semibold text-white text-sm tracking-wide">{t.name}</div>
-                    <div className="text-dark-500 text-xs">{t.role}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </section>
@@ -323,7 +298,7 @@ export default function HomePage() {
             START YOUR JOURNEY
           </h2>
           <p className="text-orange-100 text-lg mb-8 font-body max-w-xl mx-auto">
-            Join 10,000+ adventurers who trust RentRide for every trip. Your next adventure is one click away.
+            Browse the fleet and choose your dates. Your next adventure is one click away.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link to="/vehicles" className="bg-white text-brand-600 font-heading font-bold tracking-widest uppercase px-10 py-4 hover:bg-orange-50 transition-colors flex items-center justify-center gap-2">

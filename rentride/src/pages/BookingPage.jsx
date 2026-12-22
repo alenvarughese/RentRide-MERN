@@ -23,14 +23,13 @@ export default function BookingPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
 
-  const today = new Date().toISOString().split('T')[0]
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0]
-
-  const [form, setForm] = useState({
-    pickupDate: today,
-    returnDate: tomorrow,
-    pickupTime: '09:00',
-    returnTime: '09:00',
+  const selected=new URLSearchParams(window.location.search)
+  const istDay=days=>new Date(Date.now()+19800000+days*86400000).toISOString().slice(0,10)
+  const [form,setForm]=useState({
+    pickupDate:selected.get('pickupDate')||istDay(1),
+    returnDate:selected.get('returnDate')||istDay(2),
+    pickupTime:selected.get('pickupTime')||'09:00',
+    returnTime:selected.get('returnTime')||'09:00',
     selectedAddons: [],
     notes: '',
     paymentMethod: 'card',
@@ -60,21 +59,11 @@ export default function BookingPage() {
     fetchBusyDates()
   }, [id])
 
-  const calculateDays = () => {
-    try {
-      const start = new Date(`${form.pickupDate}T${form.pickupTime}`)
-      const end = new Date(`${form.returnDate}T${form.returnTime}`)
-      const diffInMs = end - start
-      if (diffInMs <= 0) return 1
-      const diffInHours = diffInMs / (1000 * 60 * 60)
-      return Math.max(1, Math.ceil(diffInHours / 24))
-    } catch (e) {
-      return 1
-    }
-  }
-
-  const days = calculateDays()
-
+  const start=Date.parse(form.pickupDate+'T'+form.pickupTime+':00+05:30')
+  const end=Date.parse(form.returnDate+'T'+form.returnTime+':00+05:30')
+  const hours=Math.ceil((end-start)/3600000)
+  const days=Math.max(1,Math.ceil(hours/24))
+  const issue=!Number.isFinite(hours)||start<=Date.now()?'Choose a future pickup in IST.':end-start<14400000||hours>2160?'Choose between 4 hours and 90 days.':busyDates.some(x=>+x.start<end&&+x.end>start)?'These times overlap another reservation.':''
   const addonTotal = form.selectedAddons.reduce((acc, aid) => {
     const addon = addons.find(a => a.id === aid)
     return acc + (addon ? addon.price * days : 0)
@@ -91,8 +80,8 @@ export default function BookingPage() {
         amount: vehicleCost + addonTotal + taxes
       })
       if (data.success) {
-        setDiscount(data.discount)
-        setValidCoupon(data.code)
+        setDiscount(Math.round(data.discount))
+        setValidCoupon(data.code);setForm(p=>({...p,usePoints:0}))
         toast.success(data.message)
       }
     } catch (err) {
@@ -102,10 +91,10 @@ export default function BookingPage() {
     }
   }
 
-  const vehicleCost = (vehicle?.pricePerDay || 0) * days
+  const vehicleCost = vehicle && hours>0 ? Math.floor(hours/24)*vehicle.pricePerDay+Math.min(vehicle.pricePerDay,(hours%24)*vehicle.pricePerHour):0
   const taxes = Math.round((vehicleCost + addonTotal) * 0.18)
   const deposit = 5000
-  const total = Math.max(0, (vehicleCost + addonTotal + taxes + deposit) - discount - form.usePoints)
+  const total = Math.max(0, (vehicleCost + addonTotal + taxes) - discount - form.usePoints)
 
   useEffect(() => {
     const fetchVehicle = async () => {
@@ -121,23 +110,14 @@ export default function BookingPage() {
     fetchVehicle()
   }, [id])
 
+  useEffect(()=>{setDiscount(0);setValidCoupon(null);setForm(p=>({...p,usePoints:0}))},[vehicleCost,addonTotal])
   const handleCheckout = async () => {
     setLoading(true)
     try {
-      const { data } = await axios.post('/api/payments/create-checkout-session', {
-        ...form,
-        vehicleId: id,
-        vehicleName: vehicle.name,
-        days,
-        vehicleCost,
-        addonCost: addonTotal,
-        taxes,
-        deposit,
-        discount,
-        promoCode: validCoupon,
-        totalAmount: total,
-        usePoints: form.usePoints
-      })
+      const request={...form,vehicleId:id,promoCode:validCoupon}
+      const {data:quote}=await axios.post('/api/payments/quote',request)
+      if(!window.confirm('Server quote: ₹'+quote.totalAmount.toLocaleString('en-IN')+' including ₹'+quote.deposit+' refundable deposit. Complete checkout within 15 minutes or before pickup, whichever comes first. Continue?'))return
+      const {data}=await axios.post('/api/payments/create-checkout-session',{...request,expectedTotal:quote.totalAmount})
       if (data.url) {
         window.location.href = data.url
       }
@@ -226,10 +206,9 @@ export default function BookingPage() {
                   <div className="space-y-2">
                     <label className="font-heading text-xs tracking-widest uppercase text-dark-400 block">Pickup Date</label>
                     <DatePicker
-                      selected={new Date(form.pickupDate)}
-                      onChange={date => setForm(p => ({ ...p, pickupDate: date.toISOString().split('T')[0] }))}
+                      selected={parseISO(form.pickupDate)}
+                      onChange={date => date && setForm(p => ({ ...p, pickupDate: format(date,'yyyy-MM-dd') }))}
                       minDate={new Date()}
-                      excludeDateIntervals={busyDates}
                       className="input-field w-full"
                       placeholderText="Select pickup date"
                     />
@@ -237,10 +216,9 @@ export default function BookingPage() {
                   <div className="space-y-2">
                     <label className="font-heading text-xs tracking-widest uppercase text-dark-400 block">Return Date</label>
                     <DatePicker
-                      selected={new Date(form.returnDate)}
-                      onChange={date => setForm(p => ({ ...p, returnDate: date.toISOString().split('T')[0] }))}
-                      minDate={new Date(form.pickupDate)}
-                      excludeDateIntervals={busyDates}
+                      selected={parseISO(form.returnDate)}
+                      onChange={date => date && setForm(p => ({ ...p, returnDate: format(date,'yyyy-MM-dd') }))}
+                      minDate={parseISO(form.pickupDate)}
                       className="input-field w-full"
                       placeholderText="Select return date"
                     />
@@ -251,7 +229,7 @@ export default function BookingPage() {
                       <HiOutlineClock className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-500 z-10" />
                       <DatePicker
                         selected={new Date(`${form.pickupDate}T${form.pickupTime}`)}
-                        onChange={date => setForm(p => ({ ...p, pickupTime: format(date, 'HH:mm') }))}
+                        onChange={date => date && setForm(p => ({ ...p, pickupTime: format(date, 'HH:mm') }))}
                         showTimeSelect
                         showTimeSelectOnly
                         timeIntervals={30}
@@ -267,7 +245,7 @@ export default function BookingPage() {
                       <HiOutlineClock className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-500 z-10" />
                       <DatePicker
                         selected={new Date(`${form.returnDate}T${form.returnTime}`)}
-                        onChange={date => setForm(p => ({ ...p, returnTime: format(date, 'HH:mm') }))}
+                        onChange={date => date && setForm(p => ({ ...p, returnTime: format(date, 'HH:mm') }))}
                         showTimeSelect
                         showTimeSelectOnly
                         timeIntervals={30}
@@ -293,9 +271,9 @@ export default function BookingPage() {
                 <div className="flex justify-between gap-4 pt-4 border-t border-dark-700">
                   <div className="bg-dark-800 border border-dark-700 px-6 py-3">
                     <div className="font-heading text-xs uppercase tracking-widest text-dark-400 mb-1">Duration</div>
-                    <div className="font-display text-2xl text-brand-400">{days} {days === 1 ? 'Day' : 'Days'}</div>
+                    <div className="font-display text-2xl text-brand-400">{Number.isFinite(hours)?Math.max(0,hours):0} hours · IST</div>
                   </div>
-                  <button onClick={() => setStep(2)} className="btn-primary flex-1 max-w-xs">
+                  {issue&&<p role="alert" className="text-red-400">{issue}</p>}<button disabled={!!issue} onClick={() => setStep(2)} className="btn-primary flex-1 max-w-xs">
                     Continue to Add-ons →
                   </button>
                 </div>
@@ -363,13 +341,13 @@ export default function BookingPage() {
                           max={user.loyaltyPoints}
                           min={0}
                           value={form.usePoints}
-                          onChange={e => setForm(p => ({ ...p, usePoints: Math.min(Number(e.target.value), user.loyaltyPoints) }))}
+                          onChange={e => setForm(p => ({ ...p, usePoints: Math.max(0,Math.min(Math.floor(Number(e.target.value)),user.loyaltyPoints,vehicleCost+addonTotal+taxes-discount)) }))}
                           placeholder="Redeem points"
                           className="bg-dark-950 border border-dark-700 text-white px-3 py-2 text-xs outline-none focus:border-brand-500 flex-1"
                         />
                         <button 
                           type="button"
-                          onClick={() => setForm(p => ({ ...p, usePoints: Math.min(user.loyaltyPoints, (vehicleCost + addonTotal + taxes + deposit) - discount) }))}
+                          onClick={() => setForm(p => ({ ...p, usePoints: Math.min(user.loyaltyPoints, (vehicleCost + addonTotal + taxes) - discount) }))}
                           className="text-[10px] text-brand-400 font-heading tracking-widest uppercase hover:underline"
                         >
                           Use All
@@ -394,7 +372,9 @@ export default function BookingPage() {
                 </div>
 
                 <div className="space-y-4">
-                  <button 
+                  <button className="btn-outline" onClick={()=>setStep(2)}>Back to extras</button>
+                  <p className="text-sm">Read the <Link to="/cancellation" target="_blank" className="text-brand-400">refund policy</Link> and <Link to="/deposit" target="_blank" className="text-brand-400">deposit terms</Link> before paying.</p>
+                  <button
                     disabled={user?.isVerified !== 'verified' || loading}
                     onClick={handleCheckout} 
                     className={`btn-primary w-full py-4 flex items-center justify-center gap-2 ${user?.isVerified !== 'verified' ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -444,14 +424,14 @@ export default function BookingPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-dark-400">Duration</span>
-                  <span className="text-brand-400 font-heading">{days} {days === 1 ? 'Day' : 'Days'}</span>
+                  <span className="text-brand-400 font-heading">{Number.isFinite(hours)?Math.max(0,hours):0} hours · IST</span>
                 </div>
               </div>
 
               {/* Cost breakdown */}
               <div className="space-y-2 text-sm mb-5">
                 <div className="flex justify-between">
-                  <span className="text-dark-400">Vehicle ({days}d × ₹{vehicle.pricePerDay.toLocaleString()})</span>
+                  <span className="text-dark-400">Rental ({hours} hours)</span>
                   <span className="text-dark-200">₹{vehicleCost.toLocaleString()}</span>
                 </div>
                 {addonTotal > 0 && (

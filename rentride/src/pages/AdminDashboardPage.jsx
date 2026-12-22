@@ -1,3 +1,6 @@
+import {Operations,actions,details,download} from '../components/Operations'
+import License from '../components/License'
+import {allPages} from '../utils/pages'
 import { useState, useEffect } from 'react'
 import axios from 'axios'
 import { Link } from 'react-router-dom'
@@ -58,6 +61,7 @@ const carStatusConfig = {
 }
 
 const tabs = [
+  { id:'operations', label:'Support & refunds', icon:HiOutlineBookOpen },
   { id: 'analytics', label: 'Analytics', icon: HiOutlineChartPie },
   { id: 'users', label: 'Users', icon: HiOutlineUserGroup },
   { id: 'bookings', label: 'All Bookings', icon: HiOutlineBookOpen },
@@ -91,6 +95,8 @@ export default function AdminDashboardPage() {
     nextServiceDate: '', insuranceExpiry: '', pucExpiry: ''
   })
 
+  const [query,setQuery]=useState(''),[day,setDay]=useState(''),[page,setPage]=useState(0)
+  const filtered=bookings.filter(b=>(!day||(b.pickupDate.slice(0,10)<=day&&day<=b.returnDate.slice(0,10)))&&[b.bookingId,b.vehicle?.name,b.user?.name,b.status,b.paymentStatus].join(' ').toLowerCase().includes(query.toLowerCase()))
   const fetchData = async () => {
     try {
       setLoading(true)
@@ -98,9 +104,9 @@ export default function AdminDashboardPage() {
       await axios.post('/api/vehicles/refresh-status').catch(() => {}) // silent fail - non-critical
       
       const [bookingsRes, usersRes, vehiclesRes, couponsRes, analyticsRes] = await Promise.all([
-        axios.get('/api/bookings'),
-        axios.get('/api/users'),
-        axios.get('/api/vehicles'),
+        allPages('/api/bookings','bookings'),
+        allPages('/api/users','users'),
+        allPages('/api/vehicles','vehicles'),
         axios.get('/api/coupons'),
         axios.get('/api/bookings/admin/analytics')
       ])
@@ -122,7 +128,9 @@ export default function AdminDashboardPage() {
 
   const updateBookingStatus = async (id, status) => {
     try {
-      await axios.patch(`/api/bookings/${id}/status`, { status })
+      const body=details(status)
+      if(!body)return
+      await axios.patch(`/api/bookings/${id}/status`,body)
       await fetchData()
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to update status')
@@ -227,8 +235,8 @@ export default function AdminDashboardPage() {
 
   // Analytics Calculations
   const totalRevenue = bookings
-    .filter(b => b.status === 'completed')
-    .reduce((acc, b) => acc + (b.totalAmount || 0), 0)
+    .filter(b => b.status === 'completed' && ['paid','partial_refund','refund_pending'].includes(b.paymentStatus))
+    .reduce((acc, b) => acc + (b.totalAmount-b.deposit), 0)
   
   const activeBookings = bookings.filter(b => b.status === 'active').length
   const totalUsers = users.length
@@ -340,6 +348,7 @@ export default function AdminDashboardPage() {
 
           {/* Main content */}
           <div className="lg:col-span-4 translate-y-[-8px]">
+            {activeTab==='operations'&&<Operations/>}
             {/* Analytics Tab */}
             {activeTab === 'analytics' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
@@ -603,7 +612,7 @@ export default function AdminDashboardPage() {
                     <div key={user._id} className="bg-dark-900 border border-dark-800 overflow-hidden">
                       <div className="aspect-video bg-dark-800 relative">
                         {user.drivingLicenseImage ? (
-                          <img src={getImageUrl(user.drivingLicenseImage)} alt="License" className="w-full h-full object-cover" />
+                          <License id={user._id} version={user.updatedAt}/>
                         ) : (
                           <div className="flex items-center justify-center h-full text-dark-600 uppercase tracking-widest text-xs">No image uploaded</div>
                         )}
@@ -670,7 +679,10 @@ export default function AdminDashboardPage() {
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
                 <h2 className="font-display text-4xl text-white mb-10 tracking-tight">SYSTEM BOOKINGS</h2>
                 <div className="space-y-6">
-                  {bookings.map(booking => {
+                  <div className="flex flex-wrap gap-3 items-center"><input className="input-field max-w-xs" placeholder="Booking, customer, vehicle or status" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/><label>Fleet on <input type="date" className="input-field" value={day} onChange={e=>{setDay(e.target.value);setPage(0)}}/></label>
+                  <button className="btn-outline" onClick={()=>download(filtered)}>Export CSV</button>
+                  <button disabled={!page} onClick={()=>setPage(page-1)}>Previous</button><span>{page+1} / {Math.max(1,Math.ceil(filtered.length/20))}</span><button disabled={(page+1)*20>=filtered.length} onClick={()=>setPage(page+1)}>Next</button></div>
+                  {filtered.slice(page*20,page*20+20).map(booking => {
                     const sc = statusConfig[booking.status] || statusConfig.upcoming
                     const vehicle = booking.vehicle || {}
                     const user = booking.user || {}
@@ -682,45 +694,14 @@ export default function AdminDashboardPage() {
                         <div className="flex-1">
                           <div className="flex items-center gap-4 mb-2">
                             <span className="font-heading text-xl text-white tracking-wide">{vehicle.name}</span>
-                            {booking.status === 'pending' ? (
-                              <div className="flex gap-2">
-                                <button 
-                                  onClick={() => updateBookingStatus(booking._id, 'confirmed')}
-                                  className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 text-[10px] tracking-widest uppercase hover:bg-emerald-500 hover:text-white transition-colors"
-                                >
-                                  Accept
-                                </button>
-                                <button 
-                                  onClick={() => updateBookingStatus(booking._id, 'cancelled')}
-                                  className="bg-red-500/20 text-red-100 border border-red-500/30 px-3 py-1 text-[10px] tracking-widest uppercase hover:bg-red-500 hover:text-white transition-colors"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <select 
-                                value={booking.status}
-                                disabled={['cancelled', 'completed'].includes(booking.status)}
-                                onChange={(e) => updateBookingStatus(booking._id, e.target.value)}
-                                className={`bg-dark-950 border border-dark-700 text-[10px] tracking-widest uppercase px-3 py-1 outline-none transition-colors focus:border-brand-500 ${sc.color} ${['cancelled', 'completed'].includes(booking.status) ? 'opacity-50 cursor-not-allowed' : ''}`}
-                              >
-                                {['confirmed', 'active'].includes(booking.status) ? (
-                                  <>
-                                    <option value={booking.status}>{booking.status.toUpperCase()}</option>
-                                    <option value="completed">COMPLETED</option>
-                                    <option value="cancelled">CANCELLED</option>
-                                  </>
-                                ) : (
-                                  Object.keys(statusConfig).map(s => (
-                                    <option key={s} value={s}>{s.toUpperCase()}</option>
-                                  ))
-                                )}
-                              </select>
-                            )}
-                          </div>
+                            <span className={sc.color}>{booking.status}</span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">{actions[booking.status]?.map(status=><button key={status} className="btn-outline" onClick={()=>updateBookingStatus(booking._id,status)}>{status}</button>)}</div>
+                            <p>{booking.paymentStatus} · Deposit {booking.depositStatus||'—'} · {booking.lateMinutes||0} minutes late</p>
+                            <p>Odometer {booking.pickupOdometer} → {booking.returnOdometer} · Fuel {booking.pickupFuel} → {booking.returnFuel}</p>
                           <p className="text-dark-400 text-sm font-body">Booked by <span className="text-white font-medium">{user.name}</span> ({user.email})</p>
                           <p className="text-dark-500 text-xs font-body mt-1">
-                            {new Date(booking.pickupDate).toLocaleDateString()} — {new Date(booking.returnDate).toLocaleDateString()}
+                            {booking.pickupDate.slice(0,10)} {booking.pickupTime} — {booking.returnDate.slice(0,10)} {booking.returnTime} IST
                           </p>
                         </div>
                         <div className="text-right flex-shrink-0">
@@ -775,7 +756,7 @@ export default function AdminDashboardPage() {
                               <select 
                                 value={car.status}
                                 onChange={(e) => updateVehicleStatus(car._id, e.target.value)}
-                                disabled={car.status === 'maintenance' || car.status === 'out-of-service'}
+                                disabled={car.status==='rented'}
                                 className={`bg-dark-950 border border-dark-700 text-[10px] px-3 py-1 tracking-widest uppercase focus:border-brand-500 outline-none transition-all ${sc.color} ${car.status === 'maintenance' || car.status === 'out-of-service' ? 'opacity-50 cursor-not-allowed' : ''}`}
                               >
                                 {Object.keys(carStatusConfig).map(s => (

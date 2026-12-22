@@ -76,10 +76,10 @@ export default function VehicleDetailPage() {
   const handleBook = () => {
     if (!user) {
       toast.error('Please login to book a vehicle')
-      navigate(`/login?redirect=/vehicles/${id}`)
+      navigate('/login?redirect='+encodeURIComponent('/vehicles/'+id+window.location.search))
       return
     }
-    navigate(`/booking/${id}`)
+    navigate(`/booking/${id}${window.location.search}`)
   }
 
   if (loading) {
@@ -219,7 +219,7 @@ export default function VehicleDetailPage() {
             {/* Policies */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
-                { icon: HiOutlineShieldCheck, title: 'Insurance', desc: 'Comprehensive coverage included in all rentals.' },
+                { icon: HiOutlineShieldCheck, title: 'Insurance', desc: 'Check policy details and exclusions before payment.' },
                 { icon: HiOutlineClock, title: '24/7 Support', desc: 'Roadside assistance available at any hour.' },
               ].map(item => (
                 <div key={item.title} className="bg-dark-900 border border-dark-800 p-5 flex items-start gap-4">
@@ -260,7 +260,7 @@ export default function VehicleDetailPage() {
                 ))}
               </div>
 
-              {vehicle.available ? (
+              {vehicle.available || vehicle.status==='rented' ? (
                 <div className="space-y-4">
                   <button onClick={handleBook} className="w-full btn-primary flex items-center justify-center gap-2 py-4">
                     Book Now <HiArrowRight />
@@ -268,13 +268,13 @@ export default function VehicleDetailPage() {
                   
                   {busyDates.length > 0 && (
                     <div className="pt-4 border-t border-dark-700">
-                      <h4 className="font-heading text-[10px] tracking-[0.2em] uppercase text-dark-500 mb-3">Currently Booked Dates</h4>
+                      <h4 className="font-heading text-[10px] tracking-[0.2em] uppercase text-dark-500 mb-3">Reserved times · IST</h4>
                       <div className="space-y-2">
                         {busyDates.map((range, i) => (
                           <div key={i} className="flex items-center gap-2 text-xs text-orange-400 bg-orange-400/5 border border-orange-400/10 p-2">
                             <HiOutlineCalendar className="flex-shrink-0" />
                             <span>
-                              {new Date(range.start).toLocaleDateString()} — {new Date(range.end).toLocaleDateString()}
+                              {new Date(range.start).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})} — {new Date(range.end).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})}
                             </span>
                           </div>
                         ))}
@@ -288,7 +288,7 @@ export default function VehicleDetailPage() {
                 </button>
               )}
 
-              <p className="text-dark-500 text-xs text-center mt-3 font-body">No charge until booking is confirmed</p>
+              <p className="text-dark-500 text-xs text-center mt-3 font-body">Pay at checkout to confirm a valid reservation.</p>
             </div>
           </div>
         </div>

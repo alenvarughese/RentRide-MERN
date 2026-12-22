@@ -17,8 +17,8 @@ export default function ResetPasswordPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.password || form.password.length < 6) {
-      toast.error('Password must be at least 6 characters')
+    if (!form.password || form.password.length < 10) {
+      toast.error('Password must be at least 10 characters')
       return
     }
     if (form.password !== form.confirm) {
@@ -30,8 +30,8 @@ export default function ResetPasswordPage() {
       const res = await axios.post(`${API}/auth/resetpassword/${token}`, { password: form.password })
       setSuccess(true)
       toast.success('Password reset successfully!')
-      // Auto-login the user after 2 seconds
-      setTimeout(() => navigate('/dashboard', { replace: true }), 2000)
+      // Return to login after 2 seconds
+      setTimeout(() => navigate('/login', { replace: true }), 2000)
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Reset link is invalid or has expired.')
     } finally {
@@ -101,7 +101,7 @@ export default function ResetPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5 mt-8">
               <p className="text-dark-400 font-body text-sm">
-                Enter a new password for your account. Use at least 6 characters.
+                Enter a new password for your account. Use at least 10 characters.
               </p>
 
               <div>
@@ -110,7 +110,7 @@ export default function ResetPasswordPage() {
                   <HiOutlineLockClosed className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-500" />
                   <input
                     type={showPwd ? 'text' : 'password'}
-                    placeholder="Min. 6 characters"
+                    placeholder="Min. 10 characters"
                     value={form.password}
                     onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
                     className="input-field pl-10 pr-10"

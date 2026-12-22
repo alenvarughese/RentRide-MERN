@@ -72,9 +72,9 @@ async function calculate(input, userId, session = null) {
     'Choose another time. This slot overlaps a reservation or turnaround.',
     409,
   )
-  const user = await User.findOne({ _id: userId, deletedAt: null }).session(
-    session,
-  )
+  const filter={_id:userId,deletedAt:null}
+  const user=session?await User.findOneAndUpdate(filter,{$inc:{reservationVersion:1}},{session,new:true}):await User.findOne(filter)
+  check(user?.emailVerifiedAt,'Verify your email in the dashboard first',403)
   check(
     user?.isVerified === 'verified',
     'Verify your driving licence first',

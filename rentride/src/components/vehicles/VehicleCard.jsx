@@ -3,9 +3,9 @@ import { HiOutlineStar, HiOutlineLocationMarker, HiOutlineUsers } from 'react-ic
 import { MdElectricBolt } from 'react-icons/md'
 import { getImageUrl } from '../../utils/imageUrl'
 
-export default function VehicleCard({ vehicle }) {
+export default function VehicleCard({ vehicle,query='' }) {
   return (
-    <Link to={`/vehicles/${vehicle._id}`} className="group card-hover flex flex-col overflow-hidden">
+    <Link to={`/vehicles/${vehicle._id}${query?'?'+query:''}`} className="group card-hover flex flex-col overflow-hidden">
       {/* Image */}
       <div className="relative overflow-hidden aspect-[4/3] bg-dark-800">
         <img

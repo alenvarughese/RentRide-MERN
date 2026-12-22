@@ -104,7 +104,7 @@ test('offline Stripe simulation with a real MongoDB replica set', async (t) => {
     email: 'fixture@gmail.com',
     phone: '1234567890',
     password: 'local-test-only',
-    isVerified: 'verified',
+    isVerified: 'verified',emailVerifiedAt:new Date(),
     loyaltyPoints: 100,
   })
   const v = await Vehicle.create({

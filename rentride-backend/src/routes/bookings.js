@@ -233,12 +233,17 @@ router.get('/:id/invoice', protect, async (req, res) => {
       doc.text(`- Rs. ${(booking.discount || 0).toLocaleString()}`, 450, y, { align: 'right' })
     }
 
-    doc.moveDown(2)
-    y += 40
+    if(booking.pointsRedeemed){
+      y+=20
+      doc.text('RidePoints redeemed',50,y)
+      doc.text('- Rs. '+booking.pointsRedeemed,450,y,{align:'right'})
+    }
+    doc.text('Payment: '+booking.paymentStatus+'  |  Deposit: '+(booking.depositStatus||'pending'),50,y+22)
+    y+=55
     doc.strokeColor('#f97316').lineWidth(2).moveTo(350, y).lineTo(550, y).stroke()
     
     y += 15
-    doc.fontSize(15).fillColor('#000000').font('Helvetica-Bold').text('ORIGINAL PAID:', 350, y)
+    doc.fontSize(15).fillColor('#000000').font('Helvetica-Bold').text('ORIGINAL PAID:', 295, y)
     doc.fillColor('#f97316').text(`Rs. ${(booking.totalAmount || 0).toLocaleString()}`, 450, y, { align: 'right' })
 
     // Footer

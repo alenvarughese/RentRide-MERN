@@ -29,6 +29,9 @@ const userSchema = new mongoose.Schema({
   address: {
     street: String, city: String, state: String, pincode: String,
   },
+  emailVerifiedAt:Date,
+  emailCode:{type:String,select:false},emailExpires:Date,
+  lastTotp:{type:Number,select:false},sessionVersion:{type:Number,default:0},
   resetPasswordToken: {type:String,select:false},
   resetPasswordExpire: Date,
   loyaltyPoints: { type: Number, default: 0 },
@@ -52,8 +55,8 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
 }
 
 userSchema.methods.getSignedJwtToken = function () {
-  return jwt.sign({ id: this._id, role: this.role }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE || '30d',
+  return jwt.sign({ id: this._id, role: this.role, version:this.sessionVersion }, process.env.JWT_SECRET, {
+    expiresIn: this.role==='admin'?'2h':process.env.JWT_EXPIRE || '1d',
   })
 }
 

@@ -1,13 +1,6 @@
 import { Link } from 'react-router-dom'
 import { HiArrowRight } from 'react-icons/hi'
 
-const team = [
-  { name: 'Alen Varughese', role: 'Founder & CEO', initials: 'AV' },
-  { name: 'Sneha Joshi', role: 'Head of Operations', initials: 'SJ' },
-  { name: 'Rahul Verma', role: 'CTO', initials: 'RV' },
-  { name: 'Priya Nair', role: 'Customer Success Lead', initials: 'PN' },
-]
-
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-dark-950 pt-20">
@@ -36,18 +29,18 @@ export default function AboutPage() {
               <p className="section-subtitle mb-3">Our Mission</p>
               <h2 className="section-title mb-8">MOBILITY FOR<br />EVERYONE</h2>
               <p className="text-dark-300 leading-relaxed mb-6">
-                Founded in 2022, RentRide set out to democratise vehicle access across India. Whether you're a solo traveller in the mountains, a family on a road trip, or a business moving cargo — we have the right vehicle at the right price.
+                RentRide set out to democratise vehicle access across India. Whether you're a solo traveller in the mountains, a family on a road trip, or a business moving cargo — we have the right vehicle at the right price.
               </p>
               <p className="text-dark-400 leading-relaxed">
-                We partner with verified vehicle owners across 100+ cities, ensuring every rental meets our strict safety and quality standards. Every single booking is backed by comprehensive insurance.
+                Compare pricing, review coverage with support, and track reservations from pickup through deposit settlement.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-4">
               {[
-                { value: '2022', label: 'Founded' },
-                { value: '100+', label: 'Cities' },
-                { value: '1,200+', label: 'Vehicles' },
-                { value: '50K+', label: 'Happy Trips' },
+                {value:'4h',label:'Minimum rental'},
+                {value:'90d',label:'Maximum rental'},
+                {value:'IST',label:'Local time'},
+                {value:'24h',label:'Free cancellation notice'},
               ].map((stat, i) => (
                 <div key={i} className={`${i === 0 ? 'bg-brand-500' : 'bg-dark-900 border border-dark-700'} p-8 flex flex-col justify-end`}>
                   <div className={`font-display text-5xl ${i === 0 ? 'text-white' : 'text-brand-400'} mb-1`}>{stat.value}</div>
@@ -77,27 +70,6 @@ export default function AboutPage() {
                 <div className="text-4xl mb-5">{val.icon}</div>
                 <h3 className="font-heading font-semibold text-white tracking-wide text-lg mb-3 group-hover:text-brand-400 transition-colors">{val.title}</h3>
                 <p className="text-dark-400 text-sm leading-relaxed">{val.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Team */}
-      <section className="py-24 bg-dark-950">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <p className="section-subtitle mb-3">The People</p>
-            <h2 className="section-title">MEET THE<br />TEAM</h2>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {team.map(member => (
-              <div key={member.name} className="group text-center">
-                <div className="w-24 h-24 mx-auto bg-brand-500/20 border border-brand-500/30 flex items-center justify-center mb-4 group-hover:bg-brand-500/40 transition-colors">
-                  <span className="font-display text-3xl text-brand-400">{member.initials}</span>
-                </div>
-                <h3 className="font-heading font-semibold text-white text-sm tracking-wide">{member.name}</h3>
-                <p className="text-dark-500 text-xs mt-0.5">{member.role}</p>
               </div>
             ))}
           </div>

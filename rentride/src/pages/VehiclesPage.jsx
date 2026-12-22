@@ -1,3 +1,4 @@
+import {allPages} from '../utils/pages'
 import { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { HiOutlineFilter, HiOutlineSearch, HiOutlineAdjustments, HiX } from 'react-icons/hi'
@@ -37,27 +38,20 @@ export default function VehiclesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  useEffect(() => {
-    const fetchVehicles = async () => {
-      try {
-        console.log('📡 Fetching vehicles from:', axios.defaults.baseURL + '/api/vehicles')
-        const { data } = await axios.get('/api/vehicles')
-        console.log('✅ Vehicles received:', data.count)
-        setVehicles(data.vehicles || [])
-      } catch (err) {
-        console.error('❌ API Error:', err)
-        setError(err.response?.data?.message || 'Failed to fetch vehicles')
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchVehicles()
-  }, [])
+  const dates=new URLSearchParams()
+  for(const key of ['pickupDate','pickupTime','returnDate','returnTime','location'])if(searchParams.get(key))dates.set(key,searchParams.get(key))
+  const windowQuery=dates.toString()
+  useEffect(()=>{
+    let active=true
+    setLoading(true);setError(null)
+    allPages('/api/vehicles','vehicles',Object.fromEntries(new URLSearchParams(windowQuery))).then(({data})=>{if(active)setVehicles(data.vehicles)}).catch(e=>{if(active)setError(e.response?.data?.message||'Could not load vehicles')}).finally(()=>{if(active)setLoading(false)})
+    return ()=>{active=false}
+  },[windowQuery])
 
   const filtered = useMemo(() => {
     let result = [...vehicles]
     // Filter for only 'available' status vehicles for users
-    result = result.filter(v => v.status === 'available')
+    result = result.filter(v => v.status === 'available'||(dates.has('pickupDate')&&v.status==='rented')).map(v=>dates.has('pickupDate')?{...v,available:true}:v)
     
     if (activeType !== 'all') result = result.filter(v => v.type === activeType)
     if (activeTransmission !== 'All') result = result.filter(v => v.transmission === activeTransmission)
@@ -76,10 +70,11 @@ export default function VehiclesPage() {
       case 'rating': return result.sort((a, b) => b.rating - a.rating)
       default: return result.sort((a, b) => b.reviewCount - a.reviewCount)
     }
-  }, [vehicles, activeType, activeTransmission, activeFuel, availableOnly, searchQ, maxPrice, sortBy])
+  }, [vehicles, activeType, activeTransmission, activeFuel, availableOnly, searchQ, maxPrice, sortBy, windowQuery])
 
   const FilterPanel = () => (
     <aside className="w-full space-y-6">
+       {dates.has('pickupDate')&&<p className="text-brand-400 text-sm">IST · {dates.get('pickupDate')} {dates.get('pickupTime')} – {dates.get('returnDate')} {dates.get('returnTime')}</p>}
       {/* Search */}
       <div>
         <label className="font-heading text-xs tracking-widest uppercase text-dark-400 mb-2 block">Search</label>
@@ -266,7 +261,7 @@ export default function VehiclesPage() {
             ) : filtered.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {filtered.map(vehicle => (
-                  <VehicleCard key={vehicle._id} vehicle={vehicle} />
+                  <VehicleCard query={windowQuery} key={vehicle._id} vehicle={vehicle} />
                 ))}
               </div>
             ) : (
