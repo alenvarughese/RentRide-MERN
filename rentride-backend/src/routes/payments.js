@@ -1,197 +1,224 @@
 const express = require('express')
 const router = express.Router()
-const Stripe = require('stripe')
+const stripe = () => new (require('stripe'))(process.env.STRIPE_SECRET_KEY)
 const { protect } = require('../middleware/auth')
+const { check } = require('../services/rules')
+const { calculate, hold, expire, paid, tx } = require('../services/rentals')
+const { Refund, Notice } = require('../models/Operations')
 const Booking = require('../models/Booking')
 const User = require('../models/User')
 const sendEmail = require('../utils/sendEmail')
-
-// Helper to get stripe instance
-const getStripe = () => {
-  const key = process.env.STRIPE_SECRET_KEY
-  if (!key || key.includes('placeholder') || key === '') {
-    throw new Error('Stripe Secret Key is missing or not configured. Please add your SK_TEST key to the backend .env file.')
-  }
-  return new Stripe(key)
-}
-
-// @POST /api/payments/create-checkout-session
-router.post('/create-checkout-session', protect, async (req, res) => {
-  try {
-    const stripe = getStripe()
-    const { 
-      vehicleId, pickupDate, returnDate, pickupTime, returnTime, 
-      days, vehicleCost, addonCost, taxes, deposit, totalAmount, 
-      discount, promoCode, selectedAddons, notes, vehicleName, usePoints 
-    } = req.body
-
-    // Check for overlapping bookings
-    const overlapping = await Booking.findOne({
-      vehicle: vehicleId,
-      status: { $ne: 'cancelled' },
-      $or: [
-        { pickupDate: { $lte: new Date(returnDate) }, returnDate: { $gte: new Date(pickupDate) } }
-      ]
-    })
-
-    if (overlapping) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'This vehicle is already booked for the selected dates.' 
-      })
-    }
-
-    // Re-calculate days on server for security
-    const start = new Date(`${pickupDate}T${pickupTime}`)
-    const end = new Date(`${returnDate}T${returnTime}`)
-    const diffInMs = end - start
-    const diffInHours = diffInMs / (1000 * 60 * 60)
-    const realDays = Math.max(1, Math.ceil(diffInHours / 24))
-    
-    // Note: Use realDays for line item description, but keep totalAmount as passed (already validated/calculated on frontend)
-    // or better, recalculate everything here too. Since we trust totalAmount for now (simplicity), 
-    // let's at least fix the description.
-
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
-      line_items: [
-        {
-          price_data: {
-            currency: 'inr',
-            product_data: {
-              name: `Rental: ${vehicleName}`,
-              description: `${realDays} days rental from ${pickupDate} to ${returnDate}`,
+const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
+router.post(
+  '/quote',
+  protect,
+  wrap(async (req, res) => res.json(await calculate(req.body, req.user._id))),
+)
+router.post(
+  '/create-checkout-session',
+  protect,
+  wrap(async (req, res) => {
+    const client = stripe()
+    const origin = new URL(process.env.CLIENT_URL).origin
+    check(process.env.STRIPE_WEBHOOK_SECRET, 'Payment service unavailable', 503)
+    const b = await hold(req.body, req.user._id)
+    const cs = await client.checkout.sessions.create(
+      {
+        mode: 'payment',
+        payment_method_types: ['card'],
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: 'inr',
+              product_data: {
+                name:
+                  'RentRide ' +
+                  b.bookingId +
+                  ' · ' +
+                  b.hours +
+                  ' hours including deposit',
+              },
+              unit_amount: Math.round(b.totalAmount * 100),
             },
-            unit_amount: Math.round(totalAmount * 100),
           },
-          quantity: 1,
-        },
-      ],
-      mode: 'payment',
-      success_url: `${req.headers.origin}/booking/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${req.headers.origin}/vehicles/${vehicleId}`,
-      metadata: {
-        userId: req.user._id.toString(),
-        vehicleId,
-        pickupDate,
-        returnDate,
-        pickupTime,
-        returnTime,
-        days,
-        vehicleCost,
-        addonCost,
-        taxes,
-        deposit,
-        totalAmount,
-        discount: String(discount || 0),
-        promoCode: promoCode || '',
-        selectedAddons: JSON.stringify(selectedAddons),
-        notes,
-        pointsRedeemed: String(usePoints || 0)
+        ],
+        metadata: { booking: String(b._id), user: String(b.user) },
+        success_url:
+          origin + '/booking/success?session_id={CHECKOUT_SESSION_ID}',
+        cancel_url: origin + '/dashboard',
       },
-    })
-
-    res.json({ success: true, url: session.url })
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message })
-  }
-})
-
-// @GET /api/payments/verify-session/:sessionId
-router.get('/verify-session/:sessionId', protect, async (req, res) => {
-  try {
-    const stripe = getStripe()
-    const session = await stripe.checkout.sessions.retrieve(req.params.sessionId)
-
-    if (session.payment_status === 'paid') {
-      const meta = session.metadata
-      
-      // Check if booking already exists for this session to avoid duplicates
-      let booking = await Booking.findOne({ paymentIntentId: session.payment_intent })
-
-      if (!booking) {
-        booking = new Booking({
-          user: meta.userId,
-          vehicle: meta.vehicleId,
-          pickupDate: meta.pickupDate,
-          returnDate: meta.returnDate,
-          pickupTime: meta.pickupTime,
-          returnTime: meta.returnTime,
-          days: meta.days,
-          vehicleCost: meta.vehicleCost,
-          addonCost: meta.addonCost,
-          taxes: meta.taxes,
-          deposit: meta.deposit,
-          totalAmount: meta.totalAmount,
-          discount: Number(meta.discount || 0),
-          promoCode: meta.promoCode,
-          selectedAddons: JSON.parse(meta.selectedAddons),
-          notes: meta.notes,
-          paymentMethod: 'card',
-          paymentStatus: 'paid',
-          paymentIntentId: session.payment_intent,
-          pointsRedeemed: Number(meta.pointsRedeemed || 0),
-          status: 'pending' // Admin still needs to confirm the ride itself
-        })
-        await booking.save()
-
-        // Deduct points from user if any were used
-        if (Number(meta.pointsRedeemed) > 0) {
-          await User.findByIdAndUpdate(meta.userId, {
-            $inc: { loyaltyPoints: -Number(meta.pointsRedeemed) }
-          })
-        }
-
-        // Increment coupon usage if applicable
-        if (meta.promoCode) {
-          const Coupon = require('../models/Coupon')
-          await Coupon.findOneAndUpdate(
-            { code: meta.promoCode.toUpperCase() },
-            { $inc: { usedCount: 1 } }
-          )
-        }
-
-        // Send booking confirmation email in the background (non-blocking)
-        const bookingSnapshot = booking
-        const fallbackEmail = session.customer_details?.email || req.user?.email
-        const fallbackName = req.user?.name || 'Customer'
-        Promise.all([
-          bookingSnapshot.populate('vehicle'),
-          User.findById(meta.userId),
-        ])
-          .then(([populatedBooking, bookedUser]) => {
-            const recipientEmail = bookedUser?.email || fallbackEmail
-            const recipientName = bookedUser?.name || fallbackName
-
-            if (!recipientEmail || !populatedBooking.vehicle) {
-              console.error('Booking confirmation email skipped: missing recipient email or vehicle', {
-                bookingId: populatedBooking.bookingId,
-                hasEmail: Boolean(recipientEmail),
-                hasVehicle: Boolean(populatedBooking.vehicle),
-              })
-              return
-            }
-
-            return sendEmail({
-              to: recipientEmail,
-              subject: `RentRide — Payment & Booking Confirmed #${populatedBooking.bookingId}`,
-              html: sendEmail.bookingCreatedTemplate({
-                name: recipientName,
-                booking: populatedBooking,
-                vehicle: populatedBooking.vehicle,
-              }),
-            })
-          })
-          .catch(emailErr => console.error('Payment booking confirmation email error:', emailErr.message))
-      }
-
-      res.json({ success: true, bookingId: booking.bookingId })
-    } else {
-      res.status(400).json({ success: false, message: 'Payment not completed' })
+      { idempotencyKey: String(b._id) },
+    )
+    await Booking.updateOne({ _id: b._id }, { $set: { checkoutId: cs.id } })
+    res.json({ url: cs.url, expiresAt: b.expiresAt })
+  }),
+)
+router.get(
+  '/verify-session/:sessionId',
+  protect,
+  wrap(async (req, res) => {
+    const cs = await stripe().checkout.sessions.retrieve(req.params.sessionId)
+    check(cs.metadata.user === String(req.user._id), 'Forbidden', 403)
+    const b = await paid(cs)
+    check(
+      [
+        'confirmed',
+        'active',
+        'returned',
+        'inspection',
+        'completed',
+        'overdue',
+      ].includes(b.status),
+      'Reservation ended. Check your dashboard for the refund status.',
+      409,
+    )
+    res.json({ success: true, bookingId: b.bookingId })
+  }),
+)
+async function reconcile(ref) {
+  await tx(async (session) => {
+    const r = await Refund.findOne({
+      $or: [
+        { providerId: ref.id },
+        ...(ref.metadata?.record ? [{ _id: ref.metadata.record }] : []),
+      ],
+    }).session(session)
+    if (!r || r.status === 'succeeded') return
+    check(
+      ref.payment_intent === r.intent &&
+        ref.amount === Math.round(r.amount * 100) &&
+        ref.currency === 'inr',
+      'Refund mismatch',
+    )
+    r.providerId = ref.id
+    r.status = ref.status
+    await r.save({ session })
+    if (ref.status === 'succeeded') {
+      const b = await Booking.findById(r.booking).session(session)
+      b.paymentStatus =
+        r.amount === b.totalAmount ? 'refunded' : 'partial_refund'
+      b.depositStatus = b.deduction ? 'partially refunded' : 'refunded'
+      await b.save({ session })
+      await new Notice({
+        user: b.user,
+        booking: b._id,
+        key: ref.id,
+        message: b.bookingId + ' refund completed: INR ' + r.amount,
+      }).save({ session })
     }
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message })
+  })
+}
+router.webhook = wrap(async (req, res) => {
+  let event
+  try {
+    event = stripe().webhooks.constructEvent(
+      req.body,
+      req.headers['stripe-signature'],
+      process.env.STRIPE_WEBHOOK_SECRET,
+    )
+  } catch {
+    return res.sendStatus(400)
   }
+  const obj = event.data.object
+  if (
+    event.type === 'checkout.session.completed' &&
+    obj.metadata?.booking &&
+    obj.payment_status === 'paid'
+  )
+    await paid(obj)
+  if (event.type === 'checkout.session.expired' && obj.metadata?.booking)
+    await expire(obj.metadata.booking)
+  if (
+    ['refund.created', 'refund.updated', 'refund.failed'].includes(event.type)
+  )
+    await reconcile(obj)
+  res.sendStatus(200)
 })
-
+async function processJobs() {
+  const run = async (rows, fn) => {
+    for (const row of rows)
+      try {
+        await fn(row)
+      } catch (e) {
+        console.error('Rental job failed', row._id, e.name)
+      }
+  }
+  await run(
+    await Booking.find({
+      status: 'held',
+      expiresAt: { $lte: new Date() },
+    }).limit(50),
+    async (b) => {
+      if (b.checkoutId) {
+        const cs = await stripe().checkout.sessions.retrieve(b.checkoutId)
+        if (cs.payment_status === 'paid') {
+          await paid(cs)
+          return
+        }
+        if (cs.status === 'open') await stripe().checkout.sessions.expire(cs.id)
+      }
+      await expire(b._id)
+    },
+  )
+  await run(
+    await Refund.find({
+      status: { $in: ['queued', 'pending', 'requires_action'] },
+      $or: [
+        { lastAttempt: null },
+        { lastAttempt: { $lt: new Date(Date.now() - 60000) } },
+      ],
+    }).limit(30),
+    async (r) => {
+      if (r.providerId)
+        return reconcile(await stripe().refunds.retrieve(r.providerId))
+      if (Date.now() - r.createdAt > 23 * 3600000) {
+        await Refund.updateOne(
+          { _id: r._id, status: 'queued' },
+          { $set: { status: 'manual-review' } },
+        )
+        return
+      }
+      await Refund.updateOne(
+        { _id: r._id },
+        { $inc: { attempts: 1 }, $set: { lastAttempt: new Date() } },
+      )
+      await reconcile(
+        await stripe().refunds.create(
+          {
+            payment_intent: r.intent,
+            amount: Math.round(r.amount * 100),
+            metadata: { record: String(r._id) },
+          },
+          { idempotencyKey: 'refund-' + r._id },
+        ),
+      )
+    },
+  )
+  if (process.env.SMTP_USER)
+    await run(await Notice.find({ sentAt: null }).limit(20), async (n) => {
+      const user = await User.findById(n.user)
+      await sendEmail({
+        to: user.email,
+        subject: 'RentRide update',
+        html: '<p>' + n.message + '</p>',
+      })
+      await Notice.updateOne({ _id: n._id }, { sentAt: new Date() })
+    })
+}
+router.startJobs = () => {
+  let busy = false
+  const timer = setInterval(async () => {
+    if (busy) return
+    busy = true
+    try {
+      await processJobs()
+    } catch (e) {
+      console.error('Job queue unavailable', e.name)
+    } finally {
+      busy = false
+    }
+  }, 30000)
+  timer.unref()
+}
 module.exports = router

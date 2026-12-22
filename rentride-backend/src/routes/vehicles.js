@@ -21,7 +21,7 @@ const storage = multer.diskStorage({
     cb(null, 'vehicle-' + uniqueSuffix + path.extname(file.originalname))
   }
 })
-const uploadVehicle = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } })
+const uploadVehicle = multer({ storage,fileFilter:(req,file,cb)=>cb(null,/^image\/(png|jpeg|webp)$/.test(file.mimetype)&&/\.(png|jpe?g|webp)$/i.test(file.originalname)), limits: { fileSize: 5 * 1024 * 1024 } })
 
 // @POST /api/vehicles/refresh-status — admin only: Batch-check expiry and auto-update status
 router.post('/refresh-status', protect, authorize('admin'), async (req, res) => {
@@ -54,7 +54,7 @@ router.post('/refresh-status', protect, authorize('admin'), async (req, res) => 
 
     res.json({ success: true, message: `Status refreshed. ${updated} vehicles updated.`, updated })
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message })
+    res.status(err.status||500).json({ success:false,message:err.status?err.message:'Vehicle operation failed' })
   }
 })
 
@@ -62,12 +62,23 @@ router.post('/refresh-status', protect, authorize('admin'), async (req, res) => 
 router.get('/', async (req, res) => {
   try {
     const { type, transmission, fuel, available, status, minPrice, maxPrice, location, sort, q, page = 1, limit = 12 } = req.query
-    const query = {}
+    const query = {deletedAt:null}
+    if(req.query.pickupDate||req.query.returnDate){
+      const {interval,overlaps}=require('../services/rules')
+      const p=interval(req.query)
+      const busy=await require('../services/rentals').schedule()
+      query._id={$nin:busy.filter(b=>overlaps(b,p)).map(b=>b.vehicle)}
+      query.$and=['nextServiceDate','insuranceExpiry','pucExpiry'].map(key=>{
+        const field='maintenanceStatus.'+key
+        return {$or:[{[field]:null},{[field]:{$gte:p.returnAt}}]}
+      })
+      query.status={$in:['available','rented']}
+    }
     if (type && type !== 'all') query.type = type
     if (transmission && transmission !== 'All') query.transmission = transmission
     if (fuel && fuel !== 'All') query.fuelType = fuel
     if (available === 'true') query.available = true
-    if (status && status !== 'all') query.status = status
+    if (!req.query.pickupDate && status && status !== 'all') query.status = status
     if (location) query.location = { $regex: location, $options: 'i' }
     if (minPrice || maxPrice) {
       query.pricePerDay = {}
@@ -98,18 +109,18 @@ router.get('/', async (req, res) => {
 
     res.json({ success: true, count: vehicles.length, total, page: Number(page), pages: Math.ceil(total / limit), vehicles })
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message })
+    res.status(err.status||500).json({ success:false,message:err.status?err.message:'Vehicle operation failed' })
   }
 })
 
 // @GET /api/vehicles/:id
 router.get('/:id', async (req, res) => {
   try {
-    const vehicle = await Vehicle.findById(req.params.id)
+    const vehicle = await Vehicle.findOne({_id:req.params.id,deletedAt:null})
     if (!vehicle) return res.status(404).json({ success: false, message: 'Vehicle not found' })
     res.json({ success: true, vehicle })
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message })
+    res.status(err.status||500).json({ success:false,message:err.status?err.message:'Vehicle operation failed' })
   }
 })
 
@@ -159,7 +170,13 @@ router.put('/:id', protect, authorize('admin'), uploadVehicle.array('imageFiles'
       vehicleData.slug = slugify(`${req.body.name}-${Date.now().toString().slice(-4)}`, { lower: true, strict: true })
     }
     
-    const vehicle = await Vehicle.findByIdAndUpdate(req.params.id, vehicleData, { new: true, runValidators: true })
+    const vehicle=await Vehicle.findOne({_id:req.params.id,deletedAt:null})
+    if(vehicle){
+      for(const key of Object.keys(vehicleData)){
+        if(['name','brand','model','slug','type','year','color','seats','transmission','fuelType','pricePerDay','pricePerHour','plateNumber','images','features','description','location','mileageLimit','status'].includes(key))vehicle.set(key,vehicleData[key])
+      }
+      await vehicle.save()
+    }
     if (!vehicle) return res.status(404).json({ success: false, message: 'Vehicle not found' })
     res.json({ success: true, vehicle })
   } catch (err) {
@@ -170,38 +187,28 @@ router.put('/:id', protect, authorize('admin'), uploadVehicle.array('imageFiles'
 // @DELETE /api/vehicles/:id — admin only
 router.delete('/:id', protect, authorize('admin'), async (req, res) => {
   try {
-    const vehicle = await Vehicle.findByIdAndDelete(req.params.id)
+    const vehicle = await require('../services/archive')(Vehicle,'vehicle',req)
     if (!vehicle) return res.status(404).json({ success: false, message: 'Vehicle not found' })
     res.json({ success: true, message: 'Vehicle deleted' })
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message })
+    res.status(err.status||500).json({ success:false,message:err.status?err.message:'Vehicle operation failed' })
   }
 })
 
 // @GET /api/vehicles/:id/busy-dates
 router.get('/:id/busy-dates', async (req, res) => {
   try {
-    const bookings = await Booking.find({
-      vehicle: req.params.id,
-      status: { $ne: 'cancelled' },
-      paymentStatus: { $ne: 'failed' }
-    }).select('pickupDate returnDate')
-
-    const busyDates = bookings.map(b => ({
-      start: b.pickupDate,
-      end: b.returnDate
-    }))
-
+    const busyDates=(await require('../services/rentals').schedule({vehicle:req.params.id})).map(({start,end})=>({start,end}))
     res.json({ success: true, busyDates })
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message })
+    res.status(err.status||500).json({ success:false,message:err.status?err.message:'Vehicle operation failed' })
   }
 })
 
 // @POST /api/vehicles/:id/maintenance — admin only: Log a new maintenance task
 router.post('/:id/maintenance', protect, authorize('admin'), async (req, res) => {
   try {
-    const vehicle = await Vehicle.findById(req.params.id)
+    const vehicle = await Vehicle.findOne({_id:req.params.id,deletedAt:null})
     if (!vehicle) return res.status(404).json({ success: false, message: 'Vehicle not found' })
 
     vehicle.maintenanceLogs.unshift(req.body)
@@ -217,7 +224,7 @@ router.post('/:id/maintenance', protect, authorize('admin'), async (req, res) =>
 router.patch('/:id/maintenance-status', protect, authorize('admin'), async (req, res) => {
   try {
     console.log(`[MAINTENANCE STATUS] Patching status for ID: ${req.params.id}`, req.body)
-    const vehicle = await Vehicle.findById(req.params.id)
+    const vehicle = await Vehicle.findOne({_id:req.params.id,deletedAt:null})
     if (!vehicle) {
       console.log(`[MAINTENANCE STATUS] Vehicle NOT FOUND for ID: ${req.params.id}`)
       return res.status(404).json({ success: false, message: 'Vehicle not found' })

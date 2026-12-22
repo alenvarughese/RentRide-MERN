@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken')
 const crypto = require('crypto')
 
 const userSchema = new mongoose.Schema({
+  deletedAt:Date,deletedBy:mongoose.Schema.Types.ObjectId,reservationVersion:{type:Number,default:0},
   name: { type: String, required: [true, 'Name is required'], trim: true, maxlength: 100 },
   email: { 
     type: String, 
@@ -28,7 +29,7 @@ const userSchema = new mongoose.Schema({
   address: {
     street: String, city: String, state: String, pincode: String,
   },
-  resetPasswordToken: String,
+  resetPasswordToken: {type:String,select:false},
   resetPasswordExpire: Date,
   loyaltyPoints: { type: Number, default: 0 },
   referralCode: { type: String, unique: true },
