@@ -37,6 +37,9 @@ export default function BookingPage() {
   })
 
   const [step, setStep] = useState(1)
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [step])
   const [vehicle, setVehicle] = useState(null)
   const [loading, setLoading] = useState(false)
   const [fetchLoading, setFetchLoading] = useState(true)

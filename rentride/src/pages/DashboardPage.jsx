@@ -35,6 +35,11 @@ export default function DashboardPage() {
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('bookings')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const selectTab = (tabId) => {
+    setActiveTab(tabId)
+    setSidebarOpen(false)
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }
   const [filterStatus, setFilterStatus] = useState('all')
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -229,10 +234,7 @@ export default function DashboardPage() {
               {tabs.map(tab => (
                 <button
                   key={tab.id}
-                  onClick={() => {
-                    setActiveTab(tab.id)
-                    setSidebarOpen(false)
-                  }}
+                  onClick={() => selectTab(tab.id)}
                   className={`w-full flex items-center gap-3 px-5 py-4 text-left border-b border-dark-800 transition-colors font-heading text-sm tracking-wider uppercase ${
                     activeTab === tab.id
                       ? 'bg-brand-500/10 text-brand-400 border-l-4 border-l-brand-500'
@@ -298,7 +300,7 @@ export default function DashboardPage() {
               {tabs.map(tab => (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => selectTab(tab.id)}
                   className={`w-full flex items-center gap-3 px-5 py-4 text-left border-b border-dark-800 last:border-0 transition-colors font-heading text-sm tracking-wider uppercase ${
                     activeTab === tab.id
                       ? 'bg-brand-500/10 text-brand-400 border-l-2 border-l-brand-500'
