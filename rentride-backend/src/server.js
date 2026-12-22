@@ -57,6 +57,7 @@ app.use((req, res, next) => {
     })
   next()
 })
+app.use('/api/operations',require('./routes/operations'))
 app.use('/api/support', require('./routes/support'))
 // Routes
 app.use('/api/auth', require('./routes/auth'))

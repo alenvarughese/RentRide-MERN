@@ -1,3 +1,4 @@
+import {Extend,Photos} from '../components/Handover'
 import Inbox from '../components/Inbox'
 import License from '../components/License'
 import { useState, useEffect, useRef } from 'react'
@@ -131,7 +132,7 @@ export default function DashboardPage() {
     { label: 'Total Trips', value: bookings.length },
     { label: 'Completed', value: bookings.filter(b => b.status === 'completed').length },
     { label: 'RidePoints', value: user?.loyaltyPoints || 0 },
-    { label: 'Total Spent', value: `₹${bookings.filter(b => b.status === 'completed').reduce((a, b) => a + (b.totalAmount-b.deposit+(b.deduction||0)), 0).toLocaleString()}` },
+    { label: 'Total Spent', value: `₹${bookings.filter(b => b.status === 'completed').reduce((a, b) => a + (b.totalAmount+(b.extensionTotal||0)-b.deposit+(b.deduction||0)), 0).toLocaleString()}` },
   ]
 
   const [reviewModal, setReviewModal] = useState(false)
@@ -321,13 +322,15 @@ export default function DashboardPage() {
                                 </div>
                                 <div>
                                   <div className="text-dark-500 text-xs font-heading uppercase tracking-wider">Duration</div>
-                                  <div className="text-dark-200 font-body">{booking.hours||booking.days*24} hours</div>
+                                  <div className="text-dark-200 font-body">{(booking.hours||booking.days*24)+(booking.extensionHours||0)} hours</div>
                                 </div>
                               </div>
                             </div>
                             <div className="text-right flex-shrink-0">
                               <div className="font-display text-2xl text-brand-400 mb-1">₹{booking.totalAmount.toLocaleString()}</div>
                               <div className="text-dark-500 text-xs font-body mb-3">#{booking.bookingId}</div>
+                              <Photos booking={booking}/>
+                              {booking.status==='active'&&<Extend booking={booking}/>}
                               <p className="text-sm text-dark-200">Payment · {booking.paymentStatus}</p>
                               {booking.depositStatus&&<p>Deposit · {booking.depositStatus} {booking.deduction>0&&('− ₹'+booking.deduction+' '+booking.settlementReason)}</p>}
                               {booking.status==='confirmed'&&booking.pickupCode&&<p className="text-brand-400">Pickup code · {booking.pickupCode}</p>}
@@ -340,7 +343,7 @@ export default function DashboardPage() {
                                   Cancel
                                 </button>
                               )}
-                              {booking.status === 'completed' && (
+                              {['extended','completed'].includes(booking.status) && (
                                 <div className="flex gap-2">
                                   <button 
                                     onClick={() => handleDownloadInvoice(booking._id, booking.bookingId)}

@@ -20,7 +20,7 @@ const SuccessPage = () => {
         const { data } = await axios.get(`/api/payments/verify-session/${sessionId}`)
         if (data.success) {
           toast.success('Payment Successful!')
-          navigate(`/booking/confirm/${data.bookingId}`)
+          navigate(data.extension?'/dashboard':`/booking/confirm/${data.bookingId}`,{replace:true})
         }
       } catch (err) {
         toast.error(err.response?.data?.message||'Payment confirmation pending. Check your dashboard before retrying.')

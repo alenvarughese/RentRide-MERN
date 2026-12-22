@@ -43,6 +43,12 @@ async function schedule(filter = {}, session = null) {
       'vehicle pickupDate pickupTime returnDate returnTime pickupAt returnAt status',
     )
     .session(session)
+  const maintenance = await require('../models/Operations')
+    .ServiceWindow.find({
+      ...(filter.vehicle ? { vehicle: filter.vehicle } : {}),
+      end: { $gt: new Date(Date.now() - buffer) },
+    })
+    .session(session)
   return rows
     .map((b) => {
       const period = times(b)
@@ -54,8 +60,18 @@ async function schedule(filter = {}, session = null) {
       return { ...period, vehicle: String(b.vehicle), status: b.status }
     })
     .filter((b) => +b.end + buffer > Date.now())
+    .concat(
+      maintenance.map((x) => ({
+        start: x.start,
+        end: x.end,
+        vehicle: String(x.vehicle),
+        status: 'maintenance',
+      })),
+    )
 }
 async function calculate(input, userId, session = null) {
+  if (input.extend)
+    return require('./extensions')(input, userId, session, { schedule })
   const p = interval(input)
   // Serialize competing transactions on the same vehicle before reading reservations.
   const v = session
@@ -72,9 +88,15 @@ async function calculate(input, userId, session = null) {
     'Choose another time. This slot overlaps a reservation or turnaround.',
     409,
   )
-  const filter={_id:userId,deletedAt:null}
-  const user=session?await User.findOneAndUpdate(filter,{$inc:{reservationVersion:1}},{session,new:true}):await User.findOne(filter)
-  check(user?.emailVerifiedAt,'Verify your email in the dashboard first',403)
+  const filter = { _id: userId, deletedAt: null }
+  const user = session
+    ? await User.findOneAndUpdate(
+        filter,
+        { $inc: { reservationVersion: 1 } },
+        { session, new: true },
+      )
+    : await User.findOne(filter)
+  check(user?.emailVerifiedAt, 'Verify your email in the dashboard first', 403)
   check(
     user?.isVerified === 'verified',
     'Verify your driving licence first',
@@ -112,11 +134,11 @@ async function hold(input, user) {
     const b = new Booking({
       ...q,
       user,
-      vehicle: vehicleId,
-      pickupDate,
-      returnDate,
-      pickupTime,
-      returnTime,
+      vehicle: q.vehicle || vehicleId,
+      pickupDate: q.pickupDate || pickupDate,
+      returnDate: q.returnDate || returnDate,
+      pickupTime: q.pickupTime || pickupTime,
+      returnTime: q.returnTime || returnTime,
       notes: String(notes || '').slice(0, 500),
       paymentMethod: 'card',
       status: 'held',
@@ -220,7 +242,17 @@ async function paid(cs) {
       { $inc: { reservationVersion: 1 } },
       { session, new: true },
     )
-    const ok = b.status === 'held' && b.expiresAt > Date.now() && eligible(v, b)
+    const parent = b.extendsBooking
+      ? await Booking.findById(b.extendsBooking).session(session)
+      : null
+    const validExtension =
+      !b.extendsBooking ||
+      (parent?.status === 'active' && +times(parent).end === +b.pickupAt)
+    const ok =
+      validExtension &&
+      b.status === 'held' &&
+      b.expiresAt > Date.now() &&
+      eligible(v, b)
     if (!ok) {
       if (b.status === 'held') await release(b, session)
       await queueRefund(b, b.totalAmount, 'late payment', session)
@@ -231,6 +263,21 @@ async function paid(cs) {
         'Payment outside reservation',
         session,
       )
+    }
+    if (parent) {
+      parent.returnAt = b.returnAt
+      parent.returnDate = b.returnDate
+      parent.returnTime = b.returnTime
+      parent.extensionTotal = (parent.extensionTotal || 0) + b.totalAmount
+      parent.extensionHours = (parent.extensionHours || 0) + b.hours
+      parent.history.push({
+        at: new Date(),
+        actor: 'stripe',
+        status: 'extended',
+        reason: b.bookingId,
+      })
+      await parent.save({ session })
+      return record(b, 'extended', 'stripe', 'Rental extended', session)
     }
     b.pickupCode = String(require('crypto').randomInt(100000, 1000000))
     b.depositStatus = 'held'
@@ -270,6 +317,10 @@ async function change(id, input, actor) {
         )
       b.cancelledAt = new Date()
       b.cancellationReason = reason
+      check(
+        !b.extendsBooking || b.status === 'held',
+        'Extension already processed',
+      )
       const amount = next === 'no-show' ? b.deposit : refundAmount(b, admin)
       if (!admin)
         check(
@@ -339,6 +390,17 @@ async function change(id, input, actor) {
             0,
             Math.ceil((Date.now() - period.end) / 60000),
           )
+          b.extraKm = Math.max(
+            0,
+            input.odometer -
+              b.pickupOdometer -
+              (v.mileageLimit || Infinity) *
+                Math.ceil(
+                  ((b.hours || b.days * 24) + (b.extensionHours || 0)) / 24,
+                ),
+          )
+          b.fuelShortfall = Math.max(0, b.pickupFuel - input.fuel)
+          b.suggestedLateFee = Math.ceil(b.lateMinutes / 60) * v.pricePerHour
           v.maintenanceStatus.currentOdometer = input.odometer
         }
         await v.save({ session })
@@ -363,7 +425,9 @@ async function change(id, input, actor) {
         }
         b.pointsEarned = Math.max(
           0,
-          Math.floor((b.totalAmount - b.deposit) / 100),
+          Math.floor(
+            (b.totalAmount + (b.extensionTotal || 0) - b.deposit) / 100,
+          ),
         )
         await points(b, b.pointsEarned, 'earned', session)
         const user = await User.findById(b.user).session(session)

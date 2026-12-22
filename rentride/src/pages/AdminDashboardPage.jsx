@@ -1,3 +1,4 @@
+import {Photos,Maintenance} from '../components/Handover'
 import {Operations,actions,details,download} from '../components/Operations'
 import License from '../components/License'
 import {allPages} from '../utils/pages'
@@ -236,7 +237,7 @@ export default function AdminDashboardPage() {
   // Analytics Calculations
   const totalRevenue = bookings
     .filter(b => b.status === 'completed' && ['paid','partial_refund','refund_pending'].includes(b.paymentStatus))
-    .reduce((acc, b) => acc + (b.totalAmount-b.deposit), 0)
+    .reduce((acc, b) => acc + (b.totalAmount+(b.extensionTotal||0)-b.deposit), 0)
   
   const activeBookings = bookings.filter(b => b.status === 'active').length
   const totalUsers = users.length
@@ -349,6 +350,7 @@ export default function AdminDashboardPage() {
           {/* Main content */}
           <div className="lg:col-span-4 translate-y-[-8px]">
             {activeTab==='operations'&&<Operations/>}
+            {activeTab==='cars'&&<Maintenance fleet={vehicles}/>}
             {/* Analytics Tab */}
             {activeTab === 'analytics' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
@@ -698,6 +700,8 @@ export default function AdminDashboardPage() {
                             </div>
                             <div className="flex flex-wrap gap-2">{actions[booking.status]?.map(status=><button key={status} className="btn-outline" onClick={()=>updateBookingStatus(booking._id,status)}>{status}</button>)}</div>
                             <p>{booking.paymentStatus} · Deposit {booking.depositStatus||'—'} · {booking.lateMinutes||0} minutes late</p>
+                            <Photos booking={booking} admin/>
+                            <p>Extra km {booking.extraKm||0} · Fuel shortfall {booking.fuelShortfall||0}% · Late fee estimate ₹{booking.suggestedLateFee||0}</p>
                             <p>Odometer {booking.pickupOdometer} → {booking.returnOdometer} · Fuel {booking.pickupFuel} → {booking.returnFuel}</p>
                           <p className="text-dark-400 text-sm font-body">Booked by <span className="text-white font-medium">{user.name}</span> ({user.email})</p>
                           <p className="text-dark-500 text-xs font-body mt-1">
@@ -759,7 +763,7 @@ export default function AdminDashboardPage() {
                                 disabled={car.status==='rented'}
                                 className={`bg-dark-950 border border-dark-700 text-[10px] px-3 py-1 tracking-widest uppercase focus:border-brand-500 outline-none transition-all ${sc.color} ${car.status === 'maintenance' || car.status === 'out-of-service' ? 'opacity-50 cursor-not-allowed' : ''}`}
                               >
-                                {Object.keys(carStatusConfig).map(s => (
+                                {Object.keys(carStatusConfig).filter(s=>s!=='rented'||car.status===s).map(s => (
                                   <option key={s} value={s}>{s.toUpperCase()}</option>
                                 ))}
                               </select>

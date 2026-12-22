@@ -51,3 +51,17 @@ exports.Notice = record('Notice', {
   sentAt: Date,
   key: { type: String, unique: true },
 })
+exports.ServiceWindow = record('ServiceWindow', {
+  vehicle: ref,
+  start: Date,
+  end: Date,
+  reason: String,
+  actor: ref,
+})
+exports.Photo = record('InspectionPhoto', {
+  booking: ref,
+  phase: String,
+  bytes: { type: Buffer, select: false },
+  mime: String,
+  actor: ref,
+})

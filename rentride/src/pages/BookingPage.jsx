@@ -375,18 +375,18 @@ export default function BookingPage() {
                   <button className="btn-outline" onClick={()=>setStep(2)}>Back to extras</button>
                   <p className="text-sm">Read the <Link to="/cancellation" target="_blank" className="text-brand-400">refund policy</Link> and <Link to="/deposit" target="_blank" className="text-brand-400">deposit terms</Link> before paying.</p>
                   <button
-                    disabled={user?.isVerified !== 'verified' || loading}
+                    disabled={(!user?.emailVerifiedAt||user?.isVerified !== 'verified') || loading}
                     onClick={handleCheckout} 
-                    className={`btn-primary w-full py-4 flex items-center justify-center gap-2 ${user?.isVerified !== 'verified' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    className={`btn-primary w-full py-4 flex items-center justify-center gap-2 ${(!user?.emailVerifiedAt||user?.isVerified !== 'verified') ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
                     {loading ? 'Redirecting to Stripe...' : 'Pay & Confirm Booking'} <HiArrowRight />
                   </button>
-                  {user?.isVerified !== 'verified' && (
+                  {(!user?.emailVerifiedAt||user?.isVerified !== 'verified') && (
                     <div className="p-4 bg-orange-500/10 border border-orange-500/20 text-orange-400 rounded-lg">
                       <div className="flex items-center gap-2 font-heading text-[10px] tracking-widest uppercase mb-1">
                         <HiOutlineXCircle className="text-sm" /> Verification Required
                       </div>
-                      <p className="text-[10px] font-body">In order to rent a vehicle, your identity must be verified. Please upload your driving license in your profile.</p>
+                      <p className="text-[10px] font-body">In order to rent a vehicle, your identity must be verified. Verify your email and upload your driving licence in your dashboard.</p>
                       <Link to="/dashboard" className="text-[10px] underline mt-1 block hover:text-white transition-colors">Go to Profile Dashboard</Link>
                     </div>
                   )}

@@ -182,7 +182,7 @@ export default function VehicleDetailPage() {
 
               <div className="flex flex-wrap gap-4 mb-6">
                 <div className="flex items-center gap-2 text-dark-300 text-sm">
-                  <HiOutlineLocationMarker className="text-brand-500" /> {vehicle.location}
+                  <HiOutlineLocationMarker className="text-brand-500" /> {vehicle.location} <a className="text-brand-400 underline" href={'https://www.openstreetmap.org/search?query='+encodeURIComponent(vehicle.location)} target="_blank" rel="noreferrer">Map</a>
                 </div>
                 <div className="flex items-center gap-2 text-dark-300 text-sm">
                   <HiOutlineUsers className="text-brand-500" /> {vehicle.seats} seats
@@ -220,7 +220,7 @@ export default function VehicleDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
                 { icon: HiOutlineShieldCheck, title: 'Insurance', desc: 'Check policy details and exclusions before payment.' },
-                { icon: HiOutlineClock, title: '24/7 Support', desc: 'Roadside assistance available at any hour.' },
+                { icon: HiOutlineClock, title: 'Customer support', desc: 'Contact support with your booking reference.' },
               ].map(item => (
                 <div key={item.title} className="bg-dark-900 border border-dark-800 p-5 flex items-start gap-4">
                   <div className="w-10 h-10 bg-brand-500/10 flex items-center justify-center flex-shrink-0">

@@ -140,6 +140,7 @@ function refundAmount(b, admin, now = Date.now()) {
   return Math.round((b.totalAmount - b.deposit) * rate) + b.deposit
 }
 module.exports = {
+  instant,
   check,
   times,
   buffer,

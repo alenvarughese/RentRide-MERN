@@ -104,7 +104,8 @@ test('offline Stripe simulation with a real MongoDB replica set', async (t) => {
     email: 'fixture@gmail.com',
     phone: '1234567890',
     password: 'local-test-only',
-    isVerified: 'verified',emailVerifiedAt:new Date(),
+    isVerified: 'verified',
+    emailVerifiedAt: new Date(),
     loyaltyPoints: 100,
   })
   const v = await Vehicle.create({
@@ -207,4 +208,182 @@ test('offline Stripe simulation with a real MongoDB replica set', async (t) => {
     'refund-review',
   )
   assert.equal(await db.model('Refund').countDocuments(), 2)
+  const admin = await User.create({
+    name: 'Admin',
+    email: 'adminfixture@gmail.com',
+    phone: '1111111111',
+    password: 'local-test-only',
+    role: 'admin',
+  })
+  const bearer = 'Bearer ' + admin.getSignedJwtToken()
+  await t.test('admin second factor and single use code', async () => {
+    const { TOTP, Secret } = require('otpauth')
+    const secret = new Secret()
+    process.env.ADMIN_TOTP_SECRETS = JSON.stringify({
+      [admin.id]: secret.base32,
+    })
+    const credentials = { email: admin.email, password: 'local-test-only' }
+    await request.post('/api/auth/login').send(credentials).expect(401)
+    credentials.code = new TOTP({ secret }).generate()
+    await request.post('/api/auth/login').send(credentials).expect(200)
+    await request.post('/api/auth/login').send(credentials).expect(401)
+  })
+  await t.test('private documents and support are restricted', async () => {
+    await request.get('/api/support').set('Authorization', token).expect(403)
+    await request.get('/api/users/' + u.id + '/license').expect(401)
+    await request
+      .post('/api/users/upload-license')
+      .set('Authorization', token)
+      .attach('license', Buffer.from('invalid'), 'test.png')
+      .expect(400)
+    await request.get('/api/support').set('Authorization', bearer).expect(200)
+  })
+  await t.test(
+    'maintenance blocks checkout and dated fleet search',
+    async () => {
+      const url = '/api/operations/maintenance'
+      const block = await request
+        .post(url)
+        .set('Authorization', bearer)
+        .send({
+          vehicle: v.id,
+          from: '2035-05-10T10:00',
+          to: '2035-05-10T11:00',
+          reason: 'Service',
+        })
+        .expect(201)
+      await assert.rejects(hold(data, u.id), /overlaps/)
+      const fleet = await request.get('/api/vehicles').query(input).expect(200)
+      assert.equal(fleet.body.total, 0)
+      await request
+        .delete(url + '/' + block.body._id)
+        .set('Authorization', bearer)
+        .expect(204)
+    },
+  )
+  await t.test('coupon hold, release and redemption limits', async () => {
+    const coupon = await db
+      .model('Coupon')
+      .create({
+        code: 'FIRST',
+        discountType: 'fixed',
+        discountAmount: 50,
+        expiryDate: new Date('2035-05-01'),
+        usageLimit: 1,
+      })
+    const row = await hold(
+      { ...data, promoCode: 'FIRST', expectedTotal: 6261 },
+      u.id,
+    )
+    assert.equal((await db.model('Coupon').findById(coupon.id)).usedCount, 1)
+    await assert.rejects(
+      hold(
+        {
+          ...data,
+          promoCode: 'FIRST',
+          pickupTime: '15:00',
+          returnTime: '19:00',
+          usePoints: 0,
+          expectedTotal: 6361,
+        },
+        u.id,
+      ),
+      /Coupon unavailable/,
+    )
+    await expire(row.id)
+    assert.equal((await db.model('Coupon').findById(coupon.id)).usedCount, 0)
+  })
+  await t.test(
+    'pickup, paid extension, inspection, partial settlement and refund webhook',
+    async () => {
+      const current = await hold(
+        { ...data, usePoints: 0, expectedTotal: 6411 },
+        u.id,
+      )
+      await paid({
+        ...cs,
+        id: 'cs_current',
+        payment_intent: 'pi_current',
+        amount_total: 641100,
+        metadata: { booking: current.id, user: u.id },
+      })
+      const b = await Booking.findById(current.id).select('+pickupCode')
+      const clock = new Date(Date.now() + 86400000 + 19800000).toISOString()
+      b.pickupAt = new Date(Date.now() - 3600000)
+      b.returnAt = new Date(clock.slice(0, 16) + ':00+05:30')
+      b.returnTime = clock.slice(11, 16)
+      b.returnDate = clock.slice(0, 10)
+      await b.save()
+      const pickup = { status: 'active', odometer: 1, fuel: 90 }
+      await assert.rejects(change(b.id, pickup, admin), /pickup code/)
+      await change(b.id, { ...pickup, code: b.pickupCode }, admin)
+      await assert.rejects(change(b.id, { status: 'cancelled' }, u))
+      const end = new Date(+b.returnAt + 4 * 3600000 + 19800000).toISOString()
+      const extra = await hold(
+        {
+          extend: b.id,
+          returnDate: end.slice(0, 10),
+          returnTime: end.slice(11, 16),
+          expectedTotal: 1411,
+        },
+        u.id,
+      )
+      assert.equal(extra.deposit, 0)
+      await paid({
+        ...cs,
+        id: 'cs_extend',
+        payment_intent: 'pi_extend',
+        amount_total: 141100,
+        metadata: { booking: extra.id, user: u.id },
+      })
+      assert.equal((await Booking.findById(b.id)).extensionTotal, 1411)
+      await change(b.id, { status: 'returned', odometer: 90, fuel: 80 }, admin)
+      await change(b.id, { status: 'inspection' }, admin)
+      await change(
+        b.id,
+        { status: 'completed', deduction: 250, reason: 'Cleaning' },
+        admin,
+      )
+      await assert.rejects(
+        change(b.id, { status: 'completed', deduction: 0 }, admin),
+      )
+      const refund = await db.model('Refund').findOne({ booking: b.id })
+      assert.equal(refund.amount, 4750)
+      const payload = JSON.stringify({
+        type: 'refund.updated',
+        data: {
+          object: {
+            id: 're_fixture',
+            metadata: { record: refund.id },
+            amount: 475000,
+            currency: 'inr',
+            payment_intent: 'pi_current',
+            status: 'succeeded',
+          },
+        },
+      })
+      const signature = require('stripe')(
+        'sk_test_local',
+      ).webhooks.generateTestHeaderString({
+        payload,
+        secret: process.env.STRIPE_WEBHOOK_SECRET,
+      })
+      for (let i = 0; i < 2; i++)
+        await request
+          .post('/api/payments/webhook')
+          .set('stripe-signature', signature)
+          .type('json')
+          .send(payload)
+          .expect(200)
+      assert.equal(
+        (await Booking.findById(b.id)).paymentStatus,
+        'partial_refund',
+      )
+      assert.equal((await Vehicle.findById(v.id)).status, 'available')
+      await request
+        .get('/api/bookings/' + b.bookingId + '/invoice')
+        .set('Authorization', token)
+        .expect(200)
+    },
+  )
 })

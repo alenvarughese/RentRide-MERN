@@ -18,7 +18,7 @@ router.get('/admin/analytics', protect, authorize('admin'), async (req, res) => 
       {
         $group: {
           _id: { $month: '$pickupDate' },
-          total: { $sum: {$subtract:['$totalAmount','$deposit']} }
+          total: { $sum: {$subtract:[{$add:['$totalAmount',{$ifNull:['$extensionTotal',0]}]},'$deposit']} }
         }
       },
       { $sort: { '_id': 1 } }

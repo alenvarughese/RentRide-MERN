@@ -37,7 +37,9 @@ router.post(
                   b.bookingId +
                   ' · ' +
                   b.hours +
-                  ' hours including deposit',
+                  (b.extendsBooking
+                    ? ' additional hours'
+                    : ' hours including deposit'),
               },
               unit_amount: Math.round(b.totalAmount * 100),
             },
@@ -63,6 +65,7 @@ router.get(
     const b = await paid(cs)
     check(
       [
+        'extended',
         'confirmed',
         'active',
         'returned',
@@ -73,7 +76,11 @@ router.get(
       'Reservation ended. Check your dashboard for the refund status.',
       409,
     )
-    res.json({ success: true, bookingId: b.bookingId })
+    res.json({
+      success: true,
+      bookingId: b.bookingId,
+      extension: !!b.extendsBooking,
+    })
   }),
 )
 async function reconcile(ref) {
@@ -170,8 +177,13 @@ async function processJobs() {
       ],
     }).limit(30),
     async (r) => {
-      if (r.providerId)
+      if (r.providerId) {
+        await Refund.updateOne(
+          { _id: r._id },
+          { $set: { lastAttempt: new Date() } },
+        )
         return reconcile(await stripe().refunds.retrieve(r.providerId))
+      }
       if (Date.now() - r.createdAt > 23 * 3600000) {
         await Refund.updateOne(
           { _id: r._id, status: 'queued' },
@@ -195,6 +207,33 @@ async function processJobs() {
       )
     },
   )
+  for (const [status, field, description] of [
+    ['confirmed', 'pickupAt', 'Pickup'],
+    ['active', 'returnAt', 'Return'],
+  ]) {
+    const soon = await Booking.find({
+      status,
+      [field]: { $gt: new Date(), $lt: new Date(Date.now() + 86400000) },
+    })
+    await run(soon, async (b) => {
+      const when = b[field].toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+      })
+      const key = b.id + ':' + field + ':' + b[field].getTime()
+      await Notice.updateOne(
+        { key },
+        {
+          $setOnInsert: {
+            user: b.user,
+            booking: b._id,
+            message:
+              b.bookingId + ' ' + description + ' reminder: ' + when + ' IST',
+          },
+        },
+        { upsert: true },
+      )
+    })
+  }
   if (process.env.SMTP_USER)
     await run(await Notice.find({ sentAt: null }).limit(20), async (n) => {
       const user = await User.findById(n.user)
