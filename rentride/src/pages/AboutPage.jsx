@@ -14,7 +14,7 @@ export default function AboutPage() {
         />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <p className="section-subtitle mb-4">Our Story</p>
-          <h1 className="font-display text-7xl md:text-8xl text-white mb-8">ABOUT<br /><span className="text-brand-500">RENTRIDE</span></h1>
+          <h1 className="font-display text-5xl sm:text-7xl md:text-8xl text-white mb-8">ABOUT<br /><span className="text-brand-500">RENTRIDE</span></h1>
           <p className="text-dark-300 text-xl max-w-2xl leading-relaxed">
             We started with one simple belief: renting a vehicle should be as easy as calling a friend. No paperwork mountains, no hidden fees, no judgment. Just you, a vehicle, and the open road.
           </p>
@@ -79,7 +79,7 @@ export default function AboutPage() {
       {/* CTA */}
       <section className="py-20 bg-brand-500">
         <div className="max-w-4xl mx-auto px-4 text-center">
-          <h2 className="font-display text-6xl text-white mb-4">JOIN THE RIDE</h2>
+          <h2 className="font-display text-4xl sm:text-6xl text-white mb-4">JOIN THE RIDE</h2>
           <p className="text-orange-100 text-lg mb-8">Ready to explore India on your own terms?</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link to="/vehicles" className="bg-white text-brand-600 font-heading font-bold tracking-widest uppercase px-10 py-4 hover:bg-orange-50 transition-colors flex items-center justify-center gap-2">

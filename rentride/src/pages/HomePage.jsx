@@ -77,7 +77,7 @@ export default function HomePage() {
             </div>
 
             {/* Main heading */}
-            <h1 className="font-display text-7xl sm:text-8xl lg:text-[120px] leading-none text-white mb-6 animate-slide-up">
+            <h1 className="font-display text-5xl sm:text-7xl md:text-8xl lg:text-[120px] leading-none text-white mb-6 animate-slide-up">
               DRIVE<br />
               <span className="text-brand-500 text-glow">ANY</span>THING
             </h1>
@@ -146,12 +146,12 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {featureVehicleTypes.map(type => (
               <Link
                 key={type.id}
                 to={`/vehicles?type=${type.id}`}
-                className={`group relative bg-gradient-to-br ${type.color} border border-dark-700 hover:border-brand-500 p-8 transition-all duration-300 hover:-translate-y-1`}
+                className={`group relative bg-gradient-to-br ${type.color} border border-dark-700 hover:border-brand-500 p-5 sm:p-8 transition-all duration-300 hover:-translate-y-1`}
               >
                 <div className="text-4xl mb-4 text-brand-400 group-hover:scale-110 transition-transform duration-300">
                   {type.icon}
@@ -269,9 +269,9 @@ export default function HomePage() {
             </div>
 
             {/* Stats grid */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
               {stats.map((item, i) => (
-                <div key={i} className={`${item.bg} p-8 flex flex-col justify-end aspect-square`}>
+                <div key={i} className={`${item.bg} p-5 sm:p-8 flex flex-col justify-end aspect-square`}>
                   <div className={`font-display text-4xl ${item.bg.includes('brand') ? 'text-white' : 'text-brand-400'} mb-1`}>
                     {item.value}
                   </div>
@@ -294,7 +294,7 @@ export default function HomePage() {
           }}
         />
         <div className="relative max-w-4xl mx-auto px-4 text-center">
-          <h2 className="font-display text-6xl md:text-8xl text-white mb-4 uppercase">
+          <h2 className="font-display text-4xl sm:text-6xl md:text-8xl text-white mb-4 uppercase">
             START YOUR JOURNEY
           </h2>
           <p className="text-orange-100 text-lg mb-8 font-body max-w-xl mx-auto">

@@ -200,7 +200,7 @@ export default function VehiclesPage() {
       <div className="bg-dark-900 border-b border-dark-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <p className="section-subtitle mb-2">Explore Our Fleet</p>
-          <h1 className="font-display text-5xl md:text-6xl text-white">
+          <h1 className="font-display text-4xl sm:text-5xl md:text-6xl text-white">
             {activeType === 'all' ? 'ALL VEHICLES' : vehicleTypes.find(t => t.id === activeType)?.label.toUpperCase() || 'VEHICLES'}
           </h1>
         </div>
@@ -222,11 +222,11 @@ export default function VehiclesPage() {
           {/* Main content */}
           <div className="flex-1 min-w-0">
             {/* Toolbar */}
-            <div className="flex items-center justify-between mb-6 gap-4">
+            <div className="flex flex-wrap items-center justify-between mb-6 gap-3">
               <p className="text-dark-400 text-sm font-body">
                 <span className="text-white font-semibold">{filtered.length}</span> vehicles found
               </p>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   onClick={() => setMobileFilterOpen(true)}
                   className="lg:hidden btn-outline text-sm py-2 flex items-center gap-2"
@@ -276,7 +276,7 @@ export default function VehiclesPage() {
       {mobileFilterOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMobileFilterOpen(false)} />
-          <div className="absolute right-0 top-0 bottom-0 w-80 bg-dark-900 overflow-y-auto p-6">
+          <div className="absolute right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-dark-900 overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-6">
               <h3 className="font-heading font-semibold tracking-widest uppercase text-white">Filters</h3>
               <button onClick={() => setMobileFilterOpen(false)} className="text-dark-400 hover:text-white text-xl">

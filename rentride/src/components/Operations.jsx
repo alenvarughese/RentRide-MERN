@@ -37,15 +37,17 @@ export function Operations() {
           </p>
           <p>{t.message}</p>
           <p>{t.reply}</p>
+          <div className="flex flex-wrap gap-2 mt-3">
           {['open', 'in progress', 'resolved'].map((s) => (
             <button
               key={s}
-              className="btn-outline mr-2"
+              className="btn-outline text-xs py-1.5 px-4"
               onClick={() => update(t, s)}
             >
               {s}
             </button>
           ))}
+          </div>
         </div>
       ))}
       <h2 className="font-display text-3xl">Refunds</h2>

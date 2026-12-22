@@ -41,7 +41,7 @@ export default function BookingConfirmPage() {
         </div>
 
         <p className="section-subtitle mb-3">Booking Confirmed</p>
-        <h1 className="font-display text-6xl text-white mb-4">YOU'RE ALL SET!</h1>
+        <h1 className="font-display text-4xl sm:text-6xl text-white mb-4">YOU'RE ALL SET!</h1>
         <p className="text-dark-300 mb-2">
           Your booking has been confirmed. Your pickup code and reservation details are available in your dashboard.
         </p>

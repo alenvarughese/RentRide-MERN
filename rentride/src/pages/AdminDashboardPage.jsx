@@ -10,7 +10,7 @@ import {
   HiOutlineUserGroup, HiOutlineBookOpen, HiOutlineChartPie,
   HiOutlineLogout, HiOutlineClock, HiOutlineCheckCircle, HiOutlineXCircle,
   HiOutlinePencilAlt, HiOutlineTrash, HiOutlineTag, HiOutlineIdentification,
-  HiOutlineExclamationCircle
+  HiOutlineExclamationCircle, HiOutlineMenuAlt2, HiOutlineX
 } from 'react-icons/hi'
 import { toast } from 'react-hot-toast'
 import { MdDirectionsCar, MdBuild } from 'react-icons/md'
@@ -74,6 +74,7 @@ const tabs = [
 export default function AdminDashboardPage() {
   const { user, logout } = useAuth()
   const [activeTab, setActiveTab] = useState('analytics')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [bookings, setBookings] = useState([])
   const [users, setUsers] = useState([])
   const [vehicles, setVehicles] = useState([])
@@ -305,57 +306,121 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-dark-950 pt-24">
+    <div className="min-h-screen bg-dark-950 pt-16 lg:pt-20 overflow-x-hidden">
       <div className="bg-dark-900 border-b border-dark-800">
-        <div className="max-w-[1600px] mx-auto px-6 sm:px-8 lg:px-12 py-14">
-          <div className="flex items-center gap-8">
-            <div className="w-24 h-24 bg-brand-500 flex items-center justify-center text-white font-display text-4xl shadow-2xl shadow-brand-500/20">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-10 lg:py-12">
+          <div className="flex items-center gap-4 sm:gap-6 lg:gap-8">
+            <div className="w-14 h-14 sm:w-20 sm:h-20 lg:w-24 lg:h-24 bg-brand-500 flex items-center justify-center text-white font-display text-2xl sm:text-3xl lg:text-4xl shadow-2xl shadow-brand-500/20 flex-shrink-0">
               A
             </div>
-            <div>
-              <h1 className="font-display text-5xl text-white mb-2 leading-tight">ADMINISTRATOR</h1>
-              <p className="text-dark-400 font-body text-lg">{user?.email} • <span className="text-brand-400">System Admin</span></p>
+            <div className="min-w-0">
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl text-white mb-1 leading-tight">ADMINISTRATOR</h1>
+              <p className="text-dark-400 font-body text-xs sm:text-base lg:text-lg break-all">{user?.email} • <span className="text-brand-400">System Admin</span></p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-[1600px] mx-auto px-6 sm:px-8 lg:px-12 py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-12">
-          {/* Sidebar */}
-          <div className="lg:col-span-1">
-            <div className="bg-dark-900 border border-dark-800 overflow-hidden shadow-xl sticky top-32">
+      {/* Mobile Sidebar Toggle Bar */}
+      <div className="lg:hidden sticky top-16 z-30 bg-dark-900/95 backdrop-blur-md border-b border-dark-800 px-4 py-3 flex items-center justify-between gap-3">
+        <button
+          onClick={() => setSidebarOpen(true)}
+          aria-label="Open admin menu"
+          className="inline-flex items-center gap-2 bg-dark-800 border border-dark-700 hover:border-brand-500 text-white px-3.5 py-2 font-heading text-xs tracking-widest uppercase transition-colors"
+        >
+          <HiOutlineMenuAlt2 className="text-lg text-brand-400" />
+          Menu
+        </button>
+        <span className="font-heading text-xs tracking-widest uppercase text-brand-400 truncate">
+          {tabs.find(t => t.id === activeTab)?.label}
+        </span>
+      </div>
+
+      {/* Mobile Slide-Over Sidebar Drawer */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setSidebarOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-dark-900 border-r border-dark-800 flex flex-col shadow-2xl">
+            <div className="px-5 py-4 border-b border-dark-800 flex items-center justify-between">
+              <span className="font-heading text-sm tracking-widest uppercase text-white">Admin Menu</span>
+              <button
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close admin menu"
+                className="p-1.5 text-dark-400 hover:text-white transition-colors"
+              >
+                <HiOutlineX className="text-xl" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {tabs.map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setActiveTab(tab.id)
+                    setSidebarOpen(false)
+                  }}
+                  className={`w-full flex items-center gap-3 px-5 py-4 text-left border-b border-dark-800 transition-all font-heading text-sm tracking-widest uppercase ${
+                    activeTab === tab.id
+                      ? 'bg-brand-500/10 text-brand-400 border-l-4 border-l-brand-500'
+                      : 'text-dark-400 hover:text-white hover:bg-dark-800'
+                  }`}
+                >
+                  <tab.icon className="text-xl flex-shrink-0" /> {tab.label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => {
+                setSidebarOpen(false)
+                logout()
+              }}
+              className="w-full flex items-center gap-3 px-5 py-4 text-red-500 hover:bg-red-500/5 transition-all font-heading text-sm tracking-widest uppercase border-t border-dark-800"
+            >
+              <HiOutlineLogout className="text-xl flex-shrink-0" /> Logout
+            </button>
+          </aside>
+        </div>
+      )}
+
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-10 lg:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-10">
+          {/* Desktop Sidebar */}
+          <div className="hidden lg:block lg:col-span-1">
+            <div className="bg-dark-900 border border-dark-800 overflow-hidden shadow-xl sticky top-24">
               {tabs.map(tab => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`w-full flex items-center gap-4 px-8 py-6 text-left border-b border-dark-800 last:border-0 transition-all font-heading text-base tracking-widest uppercase ${
+                  className={`w-full flex items-center gap-3 px-5 xl:px-7 py-4 xl:py-5 text-left border-b border-dark-800 last:border-0 transition-all font-heading text-sm xl:text-base tracking-widest uppercase ${
                     activeTab === tab.id
-                      ? 'bg-brand-500/10 text-brand-400 border-l-4 border-l-brand-500 pl-10'
+                      ? 'bg-brand-500/10 text-brand-400 border-l-4 border-l-brand-500'
                       : 'text-dark-400 hover:text-white hover:bg-dark-800'
                   }`}
                 >
-                  <tab.icon className="text-2xl" /> {tab.label}
+                  <tab.icon className="text-xl flex-shrink-0" /> <span className="truncate">{tab.label}</span>
                 </button>
               ))}
               <button
                 onClick={logout}
-                className="w-full flex items-center gap-4 px-8 py-6 text-red-500 hover:bg-red-500/5 transition-all font-heading text-base tracking-widest uppercase border-t border-dark-800"
+                className="w-full flex items-center gap-3 px-5 xl:px-7 py-4 xl:py-5 text-red-500 hover:bg-red-500/5 transition-all font-heading text-sm xl:text-base tracking-widest uppercase border-t border-dark-800"
               >
-                <HiOutlineLogout className="text-2xl" /> Logout
+                <HiOutlineLogout className="text-xl flex-shrink-0" /> Logout
               </button>
             </div>
           </div>
 
           {/* Main content */}
-          <div className="lg:col-span-4 translate-y-[-8px]">
+          <div className="lg:col-span-4 min-w-0">
             {activeTab==='operations'&&<Operations/>}
             {activeTab==='cars'&&<Maintenance fleet={vehicles}/>}
             {/* Analytics Tab */}
             {activeTab === 'analytics' && (
-              <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
-                <h2 className="font-display text-4xl text-white mb-10 tracking-tight">DASHBOARD ANALYTICS</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-12">
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12 sm:pb-20">
+                <h2 className="font-display text-3xl sm:text-4xl text-white mb-6 sm:mb-10 tracking-tight">DASHBOARD ANALYTICS</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-6 mb-8 sm:mb-12">
                   <div className="bg-dark-900 border border-dark-800 p-6 flex flex-col items-center text-center group hover:border-brand-500/50 transition-colors">
                     <span className="text-dark-400 font-heading text-[10px] tracking-widest uppercase mb-3">Total Revenue</span>
                     <span className="font-display text-3xl text-brand-400 group-hover:scale-110 transition-transform">₹{totalRevenue.toLocaleString()}</span>
@@ -381,15 +446,15 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
                 
-                <div className="space-y-12">
-                  <div className="bg-dark-900 border border-dark-800 p-12">
-                    <div className="flex items-center justify-between mb-8">
+                <div className="space-y-6 sm:space-y-10">
+                  <div className="bg-dark-900 border border-dark-800 p-4 sm:p-8 lg:p-10 min-w-0">
+                    <div className="flex items-center justify-between mb-6 sm:mb-8">
                       <div>
-                        <h3 className="font-display text-2xl text-white">REVENUE TRENDS</h3>
-                        <p className="text-dark-400 text-sm">Monthly earnings distribution</p>
+                        <h3 className="font-display text-xl sm:text-2xl text-white">REVENUE TRENDS</h3>
+                        <p className="text-dark-400 text-xs sm:text-sm">Monthly earnings distribution</p>
                       </div>
                     </div>
-                    <div className="h-[400px] w-full">
+                    <div className="h-[260px] sm:h-[340px] lg:h-[400px] w-full">
                       <Line 
                         data={{
                           labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -407,10 +472,10 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    <div className="bg-dark-900 border border-dark-800 p-10">
-                      <h3 className="font-display text-xl text-white mb-6 uppercase tracking-wider">Most Popular Vehicles</h3>
-                      <div className="h-[300px] flex items-center justify-center">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
+                    <div className="bg-dark-900 border border-dark-800 p-4 sm:p-8 lg:p-10 min-w-0">
+                      <h3 className="font-display text-lg sm:text-xl text-white mb-6 uppercase tracking-wider">Most Popular Vehicles</h3>
+                      <div className="h-[260px] sm:h-[300px] flex items-center justify-center">
                         <Doughnut 
                           data={{
                             labels: advAnalytics?.popularVehicles?.map(v => v.name) || [],
@@ -455,9 +520,9 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="bg-dark-900 border border-dark-800 p-10">
-                      <h3 className="font-display text-xl text-white mb-6 uppercase tracking-wider">Peak Booking Times</h3>
-                      <div className="h-[300px]">
+                    <div className="bg-dark-900 border border-dark-800 p-4 sm:p-8 lg:p-10 min-w-0">
+                      <h3 className="font-display text-lg sm:text-xl text-white mb-6 uppercase tracking-wider">Peak Booking Times</h3>
+                      <div className="h-[260px] sm:h-[300px]">
                         <Line 
                           data={{
                             labels: Array(24).fill(0).map((_, i) => `${i}:00`),
@@ -481,12 +546,12 @@ export default function AdminDashboardPage() {
                   </div>
 
                   {/* Maintenance Alerts */}
-                  <div className="bg-dark-900 border border-dark-800 p-12">
-                    <div className="flex items-center gap-3 mb-8">
-                      <HiOutlineExclamationCircle className="text-3xl text-amber-500" />
-                      <h3 className="font-display text-2xl text-white uppercase tracking-wider">Maintenance Alerts</h3>
+                  <div className="bg-dark-900 border border-dark-800 p-4 sm:p-8 lg:p-10">
+                    <div className="flex items-center gap-3 mb-6 sm:mb-8">
+                      <HiOutlineExclamationCircle className="text-2xl sm:text-3xl text-amber-500 flex-shrink-0" />
+                      <h3 className="font-display text-xl sm:text-2xl text-white uppercase tracking-wider">Maintenance Alerts</h3>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
                       {(() => {
                         const now = new Date()
                         const fifteenDays = 15 * 24 * 60 * 60 * 1000
@@ -499,7 +564,7 @@ export default function AdminDashboardPage() {
                           return insuranceDue || pucDue || serviceDue
                         })
                         if (alertVehicles.length === 0) return (
-                          <div className="col-span-3 py-12 text-center bg-dark-950 border border-dark-800 border-dashed">
+                          <div className="col-span-full py-10 sm:py-12 px-4 text-center bg-dark-950 border border-dark-800 border-dashed">
                             <p className="font-heading text-xs tracking-[0.2em] uppercase text-dark-500 italic">All vehicles are up to date with services and renewals.</p>
                           </div>
                         )
@@ -581,12 +646,12 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="xl:col-span-2 space-y-4">
                     {coupons.map(coupon => (
-                      <div key={coupon._id} className="bg-dark-900 border border-dark-800 p-6 flex items-center justify-between group hover:border-brand-500/30 transition-all">
-                        <div className="flex items-center gap-6">
-                          <div className="w-16 h-16 bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400 font-display text-xl tracking-tighter">
+                      <div key={coupon._id} className="bg-dark-900 border border-dark-800 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group hover:border-brand-500/30 transition-all">
+                        <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+                          <div className="px-3 h-14 sm:w-20 sm:h-16 bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400 font-display text-lg sm:text-xl tracking-tighter flex-shrink-0">
                             {coupon.code}
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <div className="text-white font-heading text-sm mb-1">
                               {coupon.discountType === 'percentage' ? `${coupon.discountAmount}% OFF` : `₹${coupon.discountAmount} FLAT OFF`}
                             </div>
@@ -631,7 +696,7 @@ export default function AdminDashboardPage() {
                     </div>
                   ))}
                   {users.filter(u => u.isVerified === 'pending').length === 0 && (
-                    <div className="col-span-2 text-center py-32 bg-dark-900 border border-dark-800">
+                    <div className="col-span-full text-center py-20 sm:py-32 px-4 bg-dark-900 border border-dark-800">
                       <div className="text-4xl mb-4">✅</div>
                       <p className="font-heading text-xs tracking-[0.25em] uppercase text-dark-500">Queue is empty. All users are current.</p>
                     </div>
@@ -644,9 +709,9 @@ export default function AdminDashboardPage() {
             {/* Users Tab */}
             {activeTab === 'users' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <h2 className="font-display text-4xl text-white mb-10 tracking-tight">ALL USERS</h2>
+                <h2 className="font-display text-3xl sm:text-4xl text-white mb-6 sm:mb-10 tracking-tight">ALL USERS</h2>
                 <div className="bg-dark-900 border border-dark-800 overflow-x-auto shadow-2xl">
-                  <table className="w-full text-left border-collapse">
+                  <table className="w-full min-w-[640px] text-left border-collapse">
                     <thead>
                       <tr className="border-b border-dark-800 bg-dark-950/50">
                         <th className="p-6 font-heading text-sm tracking-widest uppercase text-dark-400">Name</th>
@@ -679,41 +744,43 @@ export default function AdminDashboardPage() {
             {/* Bookings Tab */}
             {activeTab === 'bookings' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <h2 className="font-display text-4xl text-white mb-10 tracking-tight">SYSTEM BOOKINGS</h2>
+                <h2 className="font-display text-3xl sm:text-4xl text-white mb-6 sm:mb-10 tracking-tight">SYSTEM BOOKINGS</h2>
                 <div className="space-y-6">
-                  <div className="flex flex-wrap gap-3 items-center"><input className="input-field max-w-xs" placeholder="Booking, customer, vehicle or status" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/><label>Fleet on <input type="date" className="input-field" value={day} onChange={e=>{setDay(e.target.value);setPage(0)}}/></label>
-                  <button className="btn-outline" onClick={()=>download(filtered)}>Export CSV</button>
-                  <button disabled={!page} onClick={()=>setPage(page-1)}>Previous</button><span>{page+1} / {Math.max(1,Math.ceil(filtered.length/20))}</span><button disabled={(page+1)*20>=filtered.length} onClick={()=>setPage(page+1)}>Next</button></div>
+                  <div className="flex flex-wrap gap-3 items-center"><input className="input-field w-full sm:max-w-xs" placeholder="Booking, customer, vehicle or status" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/><label className="text-xs text-dark-400 flex items-center gap-2">Fleet on <input type="date" className="input-field w-auto" value={day} onChange={e=>{setDay(e.target.value);setPage(0)}}/></label>
+                  <button className="btn-outline text-xs py-2.5" onClick={()=>download(filtered)}>Export CSV</button>
+                  <div className="flex items-center gap-2 text-xs text-dark-300"><button className="px-3 py-1.5 border border-dark-700 disabled:opacity-40" disabled={!page} onClick={()=>setPage(page-1)}>Previous</button><span>{page+1} / {Math.max(1,Math.ceil(filtered.length/20))}</span><button className="px-3 py-1.5 border border-dark-700 disabled:opacity-40" disabled={(page+1)*20>=filtered.length} onClick={()=>setPage(page+1)}>Next</button></div></div>
                   {filtered.slice(page*20,page*20+20).map(booking => {
                     const sc = statusConfig[booking.status] || statusConfig.upcoming
                     const vehicle = booking.vehicle || {}
                     const user = booking.user || {}
                     return (
-                      <div key={booking._id} className="bg-dark-900 border border-dark-800 p-6 flex flex-col md:flex-row items-center gap-8 hover:border-brand-500/30 transition-all shadow-xl">
-                        <div className="w-40 h-28 overflow-hidden border border-dark-700 flex-shrink-0">
+                      <div key={booking._id} className="bg-dark-900 border border-dark-800 p-4 sm:p-6 flex flex-col md:flex-row items-stretch md:items-center gap-4 sm:gap-6 lg:gap-8 hover:border-brand-500/30 transition-all shadow-xl">
+                        <div className="w-full md:w-40 h-44 md:h-28 overflow-hidden border border-dark-700 flex-shrink-0">
                            <img src={getImageUrl(vehicle.images?.[0])} alt={vehicle.name} className="w-full h-full object-cover hover:scale-110 transition-transform duration-500" />
                         </div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-4 mb-2">
-                            <span className="font-heading text-xl text-white tracking-wide">{vehicle.name}</span>
-                            <span className={sc.color}>{booking.status}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-2">
+                            <span className="font-heading text-lg sm:text-xl text-white tracking-wide">{vehicle.name}</span>
+                            <span className={`px-2 py-0.5 text-xs uppercase border ${sc.color}`}>{booking.status}</span>
                             </div>
-                            <div className="flex flex-wrap gap-2">{actions[booking.status]?.map(status=><button key={status} className="btn-outline" onClick={()=>updateBookingStatus(booking._id,status)}>{status}</button>)}</div>
-                            <p>{booking.paymentStatus} · Deposit {booking.depositStatus||'—'} · {booking.lateMinutes||0} minutes late</p>
+                            <div className="flex flex-wrap gap-2 mb-2">{actions[booking.status]?.map(status=><button key={status} className="btn-outline text-xs py-1.5 px-4" onClick={()=>updateBookingStatus(booking._id,status)}>{status}</button>)}</div>
+                            <p className="text-xs sm:text-sm text-dark-300 break-words">{booking.paymentStatus} · Deposit {booking.depositStatus||'—'} · {booking.lateMinutes||0} minutes late</p>
                             <Photos booking={booking} admin/>
-                            <p>Extra km {booking.extraKm||0} · Fuel shortfall {booking.fuelShortfall||0}% · Late fee estimate ₹{booking.suggestedLateFee||0}</p>
-                            <p>Odometer {booking.pickupOdometer} → {booking.returnOdometer} · Fuel {booking.pickupFuel} → {booking.returnFuel}</p>
-                          <p className="text-dark-400 text-sm font-body">Booked by <span className="text-white font-medium">{user.name}</span> ({user.email})</p>
+                            <p className="text-xs text-dark-400">Extra km {booking.extraKm||0} · Fuel shortfall {booking.fuelShortfall||0}% · Late fee estimate ₹{booking.suggestedLateFee||0}</p>
+                            <p className="text-xs text-dark-400">Odometer {booking.pickupOdometer} → {booking.returnOdometer} · Fuel {booking.pickupFuel} → {booking.returnFuel}</p>
+                          <p className="text-dark-400 text-xs sm:text-sm font-body break-all">Booked by <span className="text-white font-medium">{user.name}</span> ({user.email})</p>
                           <p className="text-dark-500 text-xs font-body mt-1">
                             {booking.pickupDate.slice(0,10)} {booking.pickupTime} — {booking.returnDate.slice(0,10)} {booking.returnTime} IST
                           </p>
                         </div>
-                        <div className="text-right flex-shrink-0">
-                          <div className="font-display text-3xl text-brand-400 mb-1">₹{booking.totalAmount.toLocaleString()}</div>
-                          <div className="text-dark-500 text-[10px] font-body tracking-widest uppercase mb-3">ID: {booking.bookingId}</div>
+                        <div className="flex md:block items-center justify-between md:text-right flex-shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-dark-800">
+                          <div>
+                            <div className="font-display text-2xl sm:text-3xl text-brand-400 mb-0.5 md:mb-1">₹{booking.totalAmount.toLocaleString()}</div>
+                            <div className="text-dark-500 text-[10px] font-body tracking-widest uppercase md:mb-3">ID: {booking.bookingId}</div>
+                          </div>
                           <button 
                             onClick={() => handleDownloadInvoice(booking._id, booking.bookingId)}
-                            className="text-dark-400 border border-dark-700 px-3 py-1 text-[10px] font-heading uppercase tracking-widest hover:bg-dark-800 hover:text-white transition-all"
+                            className="text-dark-400 border border-dark-700 px-3 py-1.5 text-[10px] font-heading uppercase tracking-widest hover:bg-dark-800 hover:text-white transition-all"
                           >
                             Invoice
                           </button>
@@ -728,14 +795,14 @@ export default function AdminDashboardPage() {
             {/* Cars Tab */}
             {activeTab === 'cars' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <div className="flex items-center justify-between mb-10">
-                  <h2 className="font-display text-4xl text-white tracking-tight">FLEET STATUS</h2>
-                  <Link to="/admin/vehicles/new" className="btn-primary text-xs py-3 px-8 flex items-center gap-3 tracking-widest font-heading shadow-2xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-10">
+                  <h2 className="font-display text-3xl sm:text-4xl text-white tracking-tight">FLEET STATUS</h2>
+                  <Link to="/admin/vehicles/new" className="btn-primary text-xs py-3 px-6 flex items-center justify-center gap-3 tracking-widest font-heading shadow-2xl">
                     <MdDirectionsCar className="text-lg" /> ADD NEW VEHICLE
                   </Link>
                 </div>
                 <div className="bg-dark-900 border border-dark-800 overflow-x-auto shadow-2xl">
-                  <table className="w-full text-left border-collapse">
+                  <table className="w-full min-w-[700px] text-left border-collapse">
                     <thead>
                       <tr className="border-b border-dark-800 bg-dark-950/50">
                         <th className="p-6 font-heading text-sm tracking-widest uppercase text-dark-400">Vehicle</th>
@@ -816,19 +883,19 @@ export default function AdminDashboardPage() {
 
       {/* Maintenance Modal */}
       {showMaintenanceModal && selectedVehicle && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-dark-950/90 backdrop-blur-sm">
-          <div className="bg-dark-900 border border-dark-800 w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
-            <div className="p-6 border-b border-dark-800 flex justify-between items-center">
-              <div>
-                <h3 className="font-display text-2xl text-white uppercase tracking-tight">{selectedVehicle.name}</h3>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-dark-950/90 backdrop-blur-sm">
+          <div className="bg-dark-900 border border-dark-800 w-full max-w-4xl max-h-[92vh] overflow-hidden flex flex-col shadow-2xl">
+            <div className="p-4 sm:p-6 border-b border-dark-800 flex justify-between items-center gap-4">
+              <div className="min-w-0">
+                <h3 className="font-display text-xl sm:text-2xl text-white uppercase tracking-tight truncate">{selectedVehicle.name}</h3>
                 <p className="text-dark-500 text-[10px] uppercase tracking-widest">Fleet Maintenance & Logs</p>
               </div>
-              <button onClick={() => setShowMaintenanceModal(false)} className="text-dark-400 hover:text-white transition-colors">
+              <button onClick={() => setShowMaintenanceModal(false)} aria-label="Close modal" className="text-dark-400 hover:text-white transition-colors flex-shrink-0">
                 <HiOutlineXCircle className="text-3xl" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-8 grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
               {/* Left Side: Expiry Dates */}
               <div className="space-y-8 text-white">
                 <div>
@@ -886,7 +953,7 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Right Side: History */}
-              <div className="border-l border-dark-800 pl-12 overflow-y-auto max-h-[600px]">
+              <div className="border-t lg:border-t-0 lg:border-l border-dark-800 pt-6 lg:pt-0 lg:pl-10 overflow-y-auto max-h-[600px]">
                 <h4 className="font-heading text-xs text-brand-400 uppercase tracking-[0.2em] mb-6">Maintenance History</h4>
                 <div className="space-y-6">
                   {(selectedVehicle.maintenanceLogs || []).map((log, i) => (

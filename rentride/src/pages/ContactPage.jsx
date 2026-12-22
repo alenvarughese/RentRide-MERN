@@ -24,7 +24,7 @@ export default function ContactPage() {
       <div className="bg-dark-900 border-b border-dark-800 py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <p className="section-subtitle mb-3">We're Here</p>
-          <h1 className="font-display text-7xl text-white">GET IN<br /><span className="text-brand-500">TOUCH</span></h1>
+          <h1 className="font-display text-5xl sm:text-7xl text-white">GET IN<br /><span className="text-brand-500">TOUCH</span></h1>
         </div>
       </div>
 
@@ -68,7 +68,7 @@ export default function ContactPage() {
 
           {/* Contact Form */}
           <div className="lg:col-span-2">
-            <div className="bg-dark-900 border border-dark-800 p-8">
+            <div className="bg-dark-900 border border-dark-800 p-5 sm:p-8">
               <h2 className="font-display text-3xl text-white mb-8">SEND A MESSAGE</h2>
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">

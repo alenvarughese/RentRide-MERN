@@ -5,11 +5,11 @@ import { HiOutlinePhone, HiOutlineMail, HiOutlineLocationMarker } from 'react-ic
 
 export default function Footer() {
   return (
-    <footer className="bg-dark-950 border-t border-dark-800">
+    <footer className="bg-dark-950 border-t border-dark-800 overflow-hidden">
       {/* CTA Strip */}
       <div className="bg-brand-500 py-4">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="font-heading font-semibold tracking-widest uppercase text-white text-lg">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
+          <p className="font-heading font-semibold tracking-widest uppercase text-white text-sm sm:text-base md:text-lg">
             Ready to hit the road? Book your vehicle today.
           </p>
           <Link to="/vehicles" className="bg-white text-brand-600 font-heading font-bold tracking-widest uppercase px-6 py-2 text-sm hover:bg-dark-100 transition-colors whitespace-nowrap">

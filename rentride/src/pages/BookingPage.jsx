@@ -174,7 +174,7 @@ export default function BookingPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="mb-10">
           <p className="section-subtitle mb-2">Secure Booking</p>
-          <h1 className="font-display text-5xl text-white">BOOK YOUR RIDE</h1>
+          <h1 className="font-display text-3xl sm:text-5xl text-white">BOOK YOUR RIDE</h1>
         </div>
 
         {/* Step indicator */}
@@ -199,7 +199,7 @@ export default function BookingPage() {
 
             {/* Step 1: Dates */}
             {step === 1 && (
-              <div className="bg-dark-900 border border-dark-800 p-8 space-y-6">
+              <div className="bg-dark-900 border border-dark-800 p-5 sm:p-8 space-y-6">
                 <h2 className="font-heading font-semibold text-white tracking-widest uppercase flex items-center gap-2">
                   <HiOutlineCalendar className="text-brand-500" /> Select Your Dates
                 </h2>
@@ -270,12 +270,12 @@ export default function BookingPage() {
                   />
                 </div>
 
-                <div className="flex justify-between gap-4 pt-4 border-t border-dark-700">
-                  <div className="bg-dark-800 border border-dark-700 px-6 py-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-dark-700">
+                  <div className="bg-dark-800 border border-dark-700 px-5 sm:px-6 py-3">
                     <div className="font-heading text-xs uppercase tracking-widest text-dark-400 mb-1">Duration</div>
                     <div className="font-display text-2xl text-brand-400">{Number.isFinite(hours)?Math.max(0,hours):0} hours · IST</div>
                   </div>
-                  {issue&&<p role="alert" className="text-red-400">{issue}</p>}<button disabled={!!issue} onClick={() => setStep(2)} className="btn-primary flex-1 max-w-xs">
+                  {issue&&<p role="alert" className="text-red-400 text-sm">{issue}</p>}<button disabled={!!issue} onClick={() => setStep(2)} className="btn-primary w-full sm:w-auto sm:flex-1 sm:max-w-xs">
                     Continue to Add-ons →
                   </button>
                 </div>
@@ -284,7 +284,7 @@ export default function BookingPage() {
 
             {/* Step 2: Add-ons */}
             {step === 2 && (
-              <div className="bg-dark-900 border border-dark-800 p-8 space-y-6">
+              <div className="bg-dark-900 border border-dark-800 p-5 sm:p-8 space-y-6">
                 <h2 className="font-heading font-semibold text-white tracking-widest uppercase">Optional Add-ons</h2>
                 <p className="text-dark-400 text-sm">Enhance your rental experience. Add-ons are priced per day.</p>
 
@@ -319,7 +319,7 @@ export default function BookingPage() {
 
             {/* Step 3: Payment */}
             {step === 3 && (
-              <div className="bg-dark-900 border border-dark-800 p-8 space-y-6">
+              <div className="bg-dark-900 border border-dark-800 p-5 sm:p-8 space-y-6">
                 <h2 className="font-heading font-semibold text-white tracking-widest uppercase">Secure Payment</h2>
                 
                 <div className="bg-brand-500/10 border border-brand-500/20 p-4 flex items-center gap-4">

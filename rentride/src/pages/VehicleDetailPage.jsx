@@ -168,12 +168,12 @@ export default function VehicleDetailPage() {
 
             {/* Vehicle Info */}
             <div>
-              <div className="flex items-start justify-between gap-4 mb-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
                 <div>
-                  <h1 className="font-display text-4xl md:text-5xl text-white tracking-wide mb-1">{vehicle.name}</h1>
-                  <p className="text-dark-400 font-body">{vehicle.brand} {vehicle.model} • {vehicle.year} • {vehicle.color}</p>
+                  <h1 className="font-display text-3xl sm:text-4xl md:text-5xl text-white tracking-wide mb-1">{vehicle.name}</h1>
+                  <p className="text-dark-400 font-body text-sm sm:text-base">{vehicle.brand} {vehicle.model} • {vehicle.year} • {vehicle.color}</p>
                 </div>
-                <div className="flex items-center gap-2 bg-dark-800 border border-dark-700 px-4 py-2">
+                <div className="flex items-center gap-2 bg-dark-800 border border-dark-700 px-4 py-2 self-start">
                   <HiOutlineStar className="text-brand-400" />
                   <span className="font-heading text-white font-semibold">{vehicle.rating}</span>
                   <span className="text-dark-500 text-sm">({vehicle.reviewCount})</span>
@@ -324,16 +324,16 @@ export default function VehicleDetailPage() {
           </div>
         )}
         {/* Reviews Section */}
-        <div className="mt-20 pt-10 border-t border-dark-800">
-          <div className="flex items-center justify-between mb-10">
+        <div className="mt-14 sm:mt-20 pt-10 border-t border-dark-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 sm:mb-10">
             <div>
-              <h2 className="font-display text-4xl text-white mb-2 uppercase italic tracking-tight">EXPERIENCE REPORTS</h2>
+              <h2 className="font-display text-3xl sm:text-4xl text-white mb-2 uppercase italic tracking-tight">EXPERIENCE REPORTS</h2>
               <p className="text-dark-400 text-sm font-body">Feedback from our verified members</p>
             </div>
             {vehicle.reviewCount > 0 && (
-              <div className="text-right">
-                <div className="font-display text-5xl text-brand-400">{vehicle.rating}</div>
-                <div className="flex gap-1 justify-end text-brand-500 my-1">
+              <div className="text-left sm:text-right">
+                <div className="font-display text-4xl sm:text-5xl text-brand-400">{vehicle.rating}</div>
+                <div className="flex gap-1 sm:justify-end text-brand-500 my-1">
                   {[...Array(5)].map((_, i) => (
                     <HiOutlineStar key={i} className={i < Math.round(vehicle.rating) ? 'fill-current' : 'opacity-20'} />
                   ))}
