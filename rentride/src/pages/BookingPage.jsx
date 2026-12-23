@@ -99,7 +99,7 @@ export default function BookingPage() {
   const vehicleCost=Math.round(basePrice*(1+adjustment/100))
   const taxes = Math.round((vehicleCost + addonTotal) * 0.18)
   const deposit = 5000
-  const total = Math.max(0, (vehicleCost + addonTotal + taxes) - discount - form.usePoints)
+  const total = Math.max(0, (vehicleCost + addonTotal + taxes) - discount - form.usePoints) + deposit
 
   useEffect(() => {
     const fetchVehicle = async () => {
